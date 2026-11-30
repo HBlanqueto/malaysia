@@ -83,7 +83,7 @@ pub fn elements(
         pointer,
         layers,
     } = row;
-    let position = slide.map_or(current as f64, |slide| slide.position);
+    let position = slide.map_or(current as f64, |slide| slide.position.value);
     let carried = slide.and_then(|slide| slide.carried.as_ref());
     let vacated = slide.and_then(|slide| slide.vacated);
     let scale = output.current_scale().fractional_scale();
@@ -140,7 +140,7 @@ pub fn elements(
     }
     let lifted = lifted.map(|lifted| lifted.window);
     let hovered = (expansion.open
-        && expansion.progress >= 1.0
+        && expansion.progress.value >= 1.0
         && slide.is_none()
         && expansion.dragged.is_none()
         && !expansion.flying())
@@ -167,7 +167,7 @@ pub fn elements(
         {
             let mut area = round_edges(expansion.area(geometry).to_physical(scale));
             area.loc.x += strip_x;
-            let opacity = expansion.progress.clamp(0.0, 1.0) as f32;
+            let opacity = expansion.progress.value.clamp(0.0, 1.0) as f32;
             effects.push_no_windows(renderer, area, opacity, scale, frame);
             no_windows_shown = true;
         }
@@ -224,7 +224,7 @@ pub fn elements(
                 frame,
             );
         }
-        if expansion.progress <= 0.0
+        if expansion.progress.value <= 0.0
             && strip_x.abs() < width
             && full_screen_window(desktop).is_some()
         {
@@ -261,7 +261,7 @@ pub fn elements(
         }
     }
     if let Some(vacated) = vacated
-        && expansion.progress <= 0.0
+        && expansion.progress.value <= 0.0
     {
         let area = Rectangle::new(
             (desktop_x(vacated, position, stride), 0).into(),
@@ -301,7 +301,7 @@ fn push_strip(
     };
     let bar = on_screen(Rectangle::from_size(Size::from((output.w, strip.height()))));
     let placed = |index: usize| strip.placed(index, count, output, row.pointer.x);
-    let ring = (strip.grown && strip.motion.is_none()).then(|| on_screen(placed(row.current)));
+    let ring = (strip.grown && !strip.growth.moving()).then(|| on_screen(placed(row.current)));
     let close = strip.close().map(|index| {
         let pressed = row.expansion.pressed
             && strip.hit(row.pointer - shift, count, output) == Some(Hit::Close(index));
@@ -388,7 +388,7 @@ fn push_strip(
             effects.push_backdrop(index, clip, !is_desktop(index), frame);
         }
     }
-    let add = (add_centre(strip.growth, output) + shift).to_physical(scale);
+    let add = (add_centre(strip.growth.value, output) + shift).to_physical(scale);
     let pill = (!strip.grown).then(|| on_screen(pill(row.current, count, output)));
     effects.push_strip_marks(add, pill, scale, frame);
     if let Some(preview) = strip.preview(output) {

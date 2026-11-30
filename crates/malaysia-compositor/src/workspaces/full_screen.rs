@@ -9,7 +9,7 @@ use smithay::utils::{IsAlive, Logical, Point, Rectangle, SERIAL_COUNTER, Serial,
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use crate::placement::placed;
-use crate::spring::{Motion, advance_motion};
+use crate::spring::Spring;
 use crate::state::State;
 use crate::tiling::{fits, size_limits};
 use crate::window_grab::{Drag, WindowGrab, send_if_all_acked};
@@ -30,13 +30,12 @@ const TILED: [ToplevelState; 4] = [
 pub struct Growth {
     pub window: Window,
     from: Rectangle<f64, Logical>,
-    motion: Option<Motion>,
-    progress: f64,
+    progress: Spring,
 }
 
 impl Growth {
     pub fn drawn(&self, to: Rectangle<f64, Logical>) -> Rectangle<f64, Logical> {
-        mixed(self.from, to, self.progress)
+        mixed(self.from, to, self.progress.value)
     }
 }
 
@@ -547,7 +546,7 @@ impl State {
 
     fn grow(&mut self, window: &Window, from: Option<Rectangle<f64, Logical>>) {
         if let Some(from) = from
-            && self.expansion.progress <= 0.0
+            && self.expansion.progress.value <= 0.0
             && self.desktops[self.current_desktop]
                 .element_location(window)
                 .is_some()
@@ -555,8 +554,7 @@ impl State {
             self.growth = Some(Growth {
                 window: window.clone(),
                 from,
-                motion: Some(Motion::new(0.0, 0.0, self.start_time.elapsed())),
-                progress: 0.0,
+                progress: Spring::new(0.0, 0.0, self.start_time.elapsed()),
             });
         }
     }
@@ -570,13 +568,11 @@ impl State {
                 .current_mode()
                 .map_or(0, |mode| mode.size.w.max(mode.size.h)),
         );
-        if let Some(progress) =
-            advance_motion(&mut growth.motion, OMEGA, DAMPING, 1.0, now, longest_side)
-        {
-            growth.progress = progress;
-            self.needs_redraw |= growth.motion.is_some();
-        }
-        if growth.motion.is_none() && self.slide.is_none() {
+        self.needs_redraw |= growth
+            .progress
+            .advance(OMEGA, DAMPING, 1.0, now, longest_side)
+            == Some(true);
+        if !growth.progress.moving() && self.slide.is_none() {
             self.growth = None;
         }
     }

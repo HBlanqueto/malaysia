@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use smithay::utils::{Logical, Point, Rectangle, Size};
 
-use crate::spring::{Motion, advance_motion, sample_motion};
+use crate::spring::{Motion, Spring};
 use crate::workspaces::desktops::moved_index;
 
 const OMEGA: f64 = ctdesign::SPACES_STRIP_EXPAND_OMEGA as f64;
@@ -24,8 +24,7 @@ const ADD_PREVIEW_REACH: f64 = ctdesign::SPACES_ADD_PREVIEW_REACH as f64;
 #[derive(Default)]
 pub struct Strip {
     pub grown: bool,
-    pub growth: f64,
-    pub motion: Option<Motion>,
+    pub growth: Spring,
     pub hovered: Option<usize>,
     pub hovered_since: Duration,
     pub closable: bool,
@@ -35,8 +34,7 @@ pub struct Strip {
 
 pub struct Opening {
     stage: Stage,
-    value: f64,
-    motion: Option<Motion>,
+    progress: Spring,
     wanted: bool,
 }
 
@@ -51,8 +49,7 @@ impl Opening {
     fn new(stage: Stage, from: f64, wanted: bool, now: Duration) -> Opening {
         Opening {
             stage,
-            value: from,
-            motion: Some(Motion::new(from, 0.0, now)),
+            progress: Spring::new(from, 0.0, now),
             wanted,
         }
     }
@@ -61,16 +58,11 @@ impl Opening {
         if self.wanted == wanted {
             return;
         }
-        let (from, velocity) = sample_motion(
-            &self.motion,
-            OMEGA,
-            DAMPING,
-            self.value,
-            f64::from(self.wanted),
-            now,
-        );
+        let (from, velocity) = self
+            .progress
+            .at(OMEGA, DAMPING, f64::from(self.wanted), now);
         self.wanted = wanted;
-        self.motion = Some(Motion::new(from, velocity, now));
+        self.progress.motion = Some(Motion::new(from, velocity, now));
     }
 }
 
@@ -88,18 +80,13 @@ impl Strip {
             return;
         }
         self.grown = true;
-        self.motion = Some(Motion::new(self.growth, 0.0, now));
+        self.growth.motion = Some(Motion::new(self.growth.value, 0.0, now));
     }
 
     pub fn advance(&mut self, now: Duration, longer_side: f64) -> bool {
-        if let Some(growth) =
-            advance_motion(&mut self.motion, OMEGA, DAMPING, 1.0, now, longer_side)
-        {
-            self.growth = growth;
-        }
+        self.growth.advance(OMEGA, DAMPING, 1.0, now, longer_side);
         if let Some(opening) = &mut self.opening
-            && let Some(value) = advance_motion(
-                &mut opening.motion,
+            && let Some(moving) = opening.progress.advance(
                 OMEGA,
                 DAMPING,
                 f64::from(opening.wanted),
@@ -107,9 +94,8 @@ impl Strip {
                 longer_side,
             )
         {
-            opening.value = value;
             let previewed = matches!(opening.stage, Stage::Preview) && opening.wanted;
-            if opening.motion.is_none() && !previewed {
+            if !moving && !previewed {
                 self.opening = None;
             }
         }
@@ -117,7 +103,7 @@ impl Strip {
     }
 
     pub fn height(&self) -> f64 {
-        HEIGHT + (EXPANDED_HEIGHT - HEIGHT) * self.growth
+        HEIGHT + (EXPANDED_HEIGHT - HEIGHT) * self.growth.value
     }
 
     pub fn target_height(&self) -> i32 {
@@ -152,7 +138,7 @@ impl Strip {
             }
         }
         let corner =
-            add_centre(self.growth, output) - Point::from((ADD_SIZE / 2.0, ADD_SIZE / 2.0));
+            add_centre(self.growth.value, output) - Point::from((ADD_SIZE / 2.0, ADD_SIZE / 2.0));
         if Rectangle::new(corner, Size::from((ADD_SIZE, ADD_SIZE))).contains(point) {
             return Some(Hit::Add);
         }
@@ -197,9 +183,9 @@ impl Strip {
         let peek = match &self.opening {
             Some(Opening {
                 stage: Stage::Preview,
-                value,
+                progress,
                 ..
-            }) => *value,
+            }) => progress.value,
             _ => 1.0,
         };
         self.opening = self
@@ -222,7 +208,7 @@ impl Strip {
         let opening = self
             .opening
             .as_ref()
-            .map(|opening| (opening.stage, opening.value));
+            .map(|opening| (opening.stage, opening.progress.value));
         let (at, gap, peek) = match opening {
             Some((Stage::Docking { at, peek }, gap)) => (at, gap, Some(peek)),
             Some((Stage::Removal { at }, gap)) => (at, gap, None),
@@ -250,7 +236,7 @@ impl Strip {
         self.opening
             .as_ref()
             .filter(|opening| matches!(opening.stage, Stage::Preview))
-            .map(|opening| entering(opening.value, output))
+            .map(|opening| entering(opening.progress.value, output))
     }
 
     pub fn moved(
@@ -281,11 +267,11 @@ impl Strip {
     }
 
     pub fn at_rest(&self) -> bool {
-        self.motion.is_none()
+        !self.growth.moving()
             && self
                 .opening
                 .as_ref()
-                .is_none_or(|opening| opening.motion.is_none())
+                .is_none_or(|opening| !opening.progress.moving())
     }
 }
 
@@ -381,7 +367,7 @@ mod tests {
     fn grown() -> Strip {
         Strip {
             grown: true,
-            growth: 1.0,
+            growth: Spring::resting(1.0),
             ..Strip::default()
         }
     }
@@ -493,7 +479,7 @@ mod tests {
             (0..)
                 .find(|&millisecond| {
                     strip.advance(Duration::from_millis(millisecond), LONGER_SIDE);
-                    strip.growth >= reached
+                    strip.growth.value >= reached
                 })
                 .unwrap()
         };
@@ -505,8 +491,7 @@ mod tests {
         Strip {
             opening: Some(Opening {
                 stage,
-                value,
-                motion: None,
+                progress: Spring::resting(value),
                 wanted: true,
             }),
             ..grown()

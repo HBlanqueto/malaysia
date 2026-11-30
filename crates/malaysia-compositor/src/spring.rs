@@ -53,37 +53,57 @@ pub fn spring(omega: f64, damping: f64, offset: f64, velocity: f64, seconds: f64
     )
 }
 
-pub fn sample_motion(
-    motion: &Option<Motion>,
-    omega: f64,
-    damping: f64,
-    resting: f64,
-    target: f64,
-    now: Duration,
-) -> (f64, f64) {
-    motion.as_ref().map_or((resting, 0.0), |motion| {
-        motion.at(omega, damping, target, now)
-    })
-}
-
-pub fn rests(omega: f64, offset: f64, velocity: f64, stride: f64) -> bool {
+fn rests(omega: f64, offset: f64, velocity: f64, stride: f64) -> bool {
     offset.abs().max(velocity.abs() / omega) * stride < 0.5
 }
 
-pub fn advance_motion(
-    motion: &mut Option<Motion>,
-    omega: f64,
-    damping: f64,
-    target: f64,
-    now: Duration,
-    stride: f64,
-) -> Option<f64> {
-    let (value, velocity) = motion.as_ref()?.at(omega, damping, target, now);
-    if rests(omega, value - target, velocity, stride) {
-        *motion = None;
-        return Some(target);
+#[derive(Default)]
+pub struct Spring {
+    pub value: f64,
+    pub motion: Option<Motion>,
+}
+
+impl Spring {
+    pub fn new(from: f64, velocity: f64, started: Duration) -> Spring {
+        Spring {
+            value: from,
+            motion: Some(Motion::new(from, velocity, started)),
+        }
     }
-    Some(value)
+
+    pub fn resting(value: f64) -> Spring {
+        Spring {
+            value,
+            motion: None,
+        }
+    }
+
+    pub fn moving(&self) -> bool {
+        self.motion.is_some()
+    }
+
+    pub fn at(&self, omega: f64, damping: f64, target: f64, now: Duration) -> (f64, f64) {
+        self.motion.as_ref().map_or((self.value, 0.0), |motion| {
+            motion.at(omega, damping, target, now)
+        })
+    }
+
+    pub fn advance(
+        &mut self,
+        omega: f64,
+        damping: f64,
+        target: f64,
+        now: Duration,
+        stride: f64,
+    ) -> Option<bool> {
+        let (value, velocity) = self.motion.as_ref()?.at(omega, damping, target, now);
+        let moving = !rests(omega, value - target, velocity, stride);
+        self.value = if moving { value } else { target };
+        if !moving {
+            self.motion = None;
+        }
+        Some(moving)
+    }
 }
 
 #[cfg(test)]

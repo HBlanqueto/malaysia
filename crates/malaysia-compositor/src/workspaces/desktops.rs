@@ -6,7 +6,7 @@ use smithay::output::Output;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State as ToplevelState;
 use smithay::utils::{IsAlive, Logical, Rectangle, SERIAL_COUNTER, Serial};
 
-use crate::spring::{Motion, rests, sample_motion};
+use crate::spring::{Motion, Spring};
 use crate::state::State;
 use crate::window_grab::{Drag, WindowGrab};
 use crate::workspaces::full_screen::reindex_origins;
@@ -27,8 +27,7 @@ impl Direction {
 }
 
 pub struct Slide {
-    motion: Option<Motion>,
-    pub position: f64,
+    pub position: Spring,
     pub carried: Option<Window>,
     pub vacated: Option<usize>,
 }
@@ -41,8 +40,7 @@ impl Slide {
         vacated: Option<usize>,
     ) -> Slide {
         Slide {
-            motion: Some(Motion::new(from, velocity, now)),
-            position: from,
+            position: Spring::new(from, velocity, now),
             carried,
             vacated,
         }
@@ -131,25 +129,23 @@ impl State {
     pub fn strip(&self, now: Duration) -> (f64, f64) {
         let target = self.current_desktop as f64;
         self.slide.as_ref().map_or((target, 0.0), |slide| {
-            sample_motion(&slide.motion, OMEGA, DAMPING, slide.position, target, now)
+            slide.position.at(OMEGA, DAMPING, target, now)
         })
     }
 
     pub fn slide_held(&self) -> bool {
         self.slide
             .as_ref()
-            .is_some_and(|slide| slide.motion.is_none())
+            .is_some_and(|slide| !slide.position.moving())
     }
 
     pub fn hold_slide(&mut self, position: f64) {
         let slide = self.slide.get_or_insert(Slide {
-            motion: None,
-            position,
+            position: Spring::default(),
             carried: None,
             vacated: None,
         });
-        slide.motion = None;
-        slide.position = position;
+        slide.position = Spring::resting(position);
         self.needs_redraw = true;
     }
 
@@ -158,27 +154,21 @@ impl State {
         let from = self.strip(now).0;
         self.go_to_desktop(target, time);
         if let Some(slide) = &mut self.slide {
-            slide.motion = Some(Motion::new(from, velocity, now));
+            slide.position.motion = Some(Motion::new(from, velocity, now));
         }
     }
 
     pub fn advance_slide(&mut self, now: Duration) {
-        if self.slide.is_none() || self.slide_held() {
-            return;
-        }
-        let (position, velocity) = self.strip(now);
         let width = self.output.current_mode().map_or(0, |mode| mode.size.w);
         let scale = self.output.current_scale().fractional_scale();
         let target = self.current_desktop as f64;
-        if !rests(
-            OMEGA,
-            position - target,
-            velocity,
-            f64::from(stride(width, scale)),
-        ) {
-            if let Some(slide) = &mut self.slide {
-                slide.position = position;
-            }
+        let Some(moving) = self.slide.as_mut().and_then(|slide| {
+            let stride = f64::from(stride(width, scale));
+            slide.position.advance(OMEGA, DAMPING, target, now, stride)
+        }) else {
+            return;
+        };
+        if moving {
             self.needs_redraw = true;
             return;
         }

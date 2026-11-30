@@ -12,7 +12,7 @@ use smithay::utils::{FrameExtents, IsAlive, Logical, Point, Rectangle, SERIAL_CO
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use crate::effects::{app_id, with_text};
-use crate::spring::{Motion, advance_motion, sample_motion};
+use crate::spring::{Motion, Spring};
 use crate::state::State;
 use crate::workspaces::desktops::{Direction, move_window, send_changed_state};
 use crate::workspaces::full_screen::{full_screen_window, is_full_screen, waiting};
@@ -43,13 +43,10 @@ pub struct Expansion {
     pub dragged: Option<Dragged>,
     pub strip: Strip,
     pub desktop: usize,
-    pub progress: f64,
-    motion: Option<Motion>,
-    strip_in: f64,
-    strip_motion: Option<Motion>,
+    pub progress: Spring,
+    strip_in: Spring,
     pub held: bool,
-    unsettled: f64,
-    settle: Option<Motion>,
+    unsettled: Spring,
     openings: u32,
     frames: Vec<Rectangle<f64, Logical>>,
     slots: Vec<Rectangle<f64, Logical>>,
@@ -57,8 +54,7 @@ pub struct Expansion {
     pub previewed: Option<Window>,
     preview_target: (Point<f64, Logical>, f64),
     enlarged: bool,
-    preview: Option<Motion>,
-    previewing: f64,
+    previewing: Spring,
     pub app: Option<Window>,
     pub flight: Option<Flight>,
     pub ghost: Option<Ghost>,
@@ -76,8 +72,7 @@ pub struct Flight {
     window: Window,
     from: (Point<f64, Logical>, f64),
     landing: Landing,
-    flown: f64,
-    motion: Option<Motion>,
+    flown: Spring,
 }
 
 #[derive(Clone, Copy)]
@@ -199,13 +194,13 @@ impl Expansion {
         let (loc, scale) = self.aimed(slot, own);
         let (off, scale_off) = slot.off_slot.get();
         let (loc, scale) = (
-            loc + off.upscale(self.unsettled),
-            scale + scale_off * self.unsettled,
+            loc + off.upscale(self.unsettled.value),
+            scale + scale_off * self.unsettled.value,
         );
         if self.previewed.as_ref() != Some(window) {
             return (loc, scale);
         }
-        mixed((loc, scale), self.preview_target, self.previewing)
+        mixed((loc, scale), self.preview_target, self.previewing.value)
     }
 
     fn slot_of<'a>(&self, window: &'a Window) -> Option<&'a Slot> {
@@ -232,52 +227,49 @@ impl Expansion {
     }
 
     pub fn preview_moving(&self, window: &Window) -> bool {
-        self.preview.is_some() && self.previewed.as_ref() == Some(window)
+        self.previewing.moving() && self.previewed.as_ref() == Some(window)
     }
 
     fn preview_at(&self, now: Duration) -> (f64, f64) {
-        sample_motion(
-            &self.preview,
-            OMEGA,
-            DAMPING,
-            self.previewing,
-            f64::from(self.enlarged),
-            now,
-        )
+        self.previewing
+            .at(OMEGA, DAMPING, f64::from(self.enlarged), now)
     }
 
     fn clear_preview(&mut self) {
         self.previewed = None;
         self.enlarged = false;
-        self.preview = None;
-        self.previewing = 0.0;
+        self.previewing = Spring::default();
     }
 
     fn aimed(&self, slot: &Slot, own: Point<f64, Logical>) -> (Point<f64, Logical>, f64) {
         mixed(
             (own, 1.0),
-            mixed(slot.before_growth.get(), slot.loc.get(), self.strip.growth),
-            self.progress,
+            mixed(
+                slot.before_growth.get(),
+                slot.loc.get(),
+                self.strip.growth.value,
+            ),
+            self.progress.value,
         )
     }
 
     pub fn at_rest(&self) -> bool {
         !self.held
             && !self.flying()
-            && self.motion.is_none()
-            && self.strip_motion.is_none()
-            && self.settle.is_none()
+            && !self.progress.moving()
+            && !self.strip_in.moving()
+            && !self.unsettled.moving()
             && self.strip.at_rest()
     }
 
     pub fn flying(&self) -> bool {
         self.flight
             .as_ref()
-            .is_some_and(|flight| flight.motion.is_some())
+            .is_some_and(|flight| flight.flown.moving())
     }
 
     pub fn strip_top(&self) -> Option<f64> {
-        (self.strip_in > 0.0).then(|| (self.strip_in - 1.0) * self.strip.height())
+        (self.strip_in.value > 0.0).then(|| (self.strip_in.value - 1.0) * self.strip.height())
     }
 
     fn strip_spring(&self) -> (f64, f64) {
@@ -286,14 +278,7 @@ impl Expansion {
 
     fn strip_at(&self, now: Duration) -> (f64, f64) {
         let (omega, damping) = self.strip_spring();
-        sample_motion(
-            &self.strip_motion,
-            omega,
-            damping,
-            self.strip_in,
-            f64::from(self.open),
-            now,
-        )
+        self.strip_in.at(omega, damping, f64::from(self.open), now)
     }
 
     fn held_drawn(
@@ -348,7 +333,7 @@ impl Expansion {
         output: Size<f64, Logical>,
     ) -> Option<(Point<f64, Logical>, f64)> {
         let to = self.landing(desktops, flight, frame, output)?;
-        Some(mixed(flight.from, to, flight.flown))
+        Some(mixed(flight.from, to, flight.flown.value))
     }
 
     pub fn lifted(
@@ -411,14 +396,7 @@ impl Expansion {
     }
 
     pub fn at(&self, now: Duration) -> (f64, f64) {
-        sample_motion(
-            &self.motion,
-            OMEGA,
-            DAMPING,
-            self.progress,
-            f64::from(self.open),
-            now,
-        )
+        self.progress.at(OMEGA, DAMPING, f64::from(self.open), now)
     }
 
     fn unsettle(&mut self, desktops: &[Space<Window>], now: Duration) {
@@ -428,11 +406,12 @@ impl Expansion {
             .filter_map(|window| window.user_data().get::<Slot>())
         {
             let (off, scale_off) = slot.off_slot.get();
-            slot.off_slot
-                .set((off.upscale(self.unsettled), scale_off * self.unsettled));
+            slot.off_slot.set((
+                off.upscale(self.unsettled.value),
+                scale_off * self.unsettled.value,
+            ));
         }
-        self.unsettled = 1.0;
-        self.settle = Some(Motion::new(1.0, 0.0, now));
+        self.unsettled = Spring::new(1.0, 0.0, now);
     }
 
     fn settle_from(
@@ -466,62 +445,39 @@ impl State {
             }
             self.needs_redraw = true;
         }
-        if let Some(unsettled) = advance_motion(
-            &mut expansion.settle,
-            OMEGA,
-            DAMPING,
-            0.0,
-            now,
-            longest_side,
-        ) {
-            expansion.unsettled = unsettled;
-            self.needs_redraw |= expansion.settle.is_some();
-        }
-        if let Some(previewing) = advance_motion(
-            &mut expansion.preview,
-            OMEGA,
-            DAMPING,
-            f64::from(expansion.enlarged),
-            now,
-            longest_side,
-        ) {
-            expansion.previewing = previewing;
-            self.needs_redraw |= expansion.preview.is_some();
-            if expansion.preview.is_none() && !expansion.enlarged {
+        let unsettled = expansion
+            .unsettled
+            .advance(OMEGA, DAMPING, 0.0, now, longest_side);
+        self.needs_redraw |= unsettled == Some(true);
+        let enlarged = f64::from(expansion.enlarged);
+        if let Some(moving) =
+            expansion
+                .previewing
+                .advance(OMEGA, DAMPING, enlarged, now, longest_side)
+        {
+            self.needs_redraw |= moving;
+            if !moving && !expansion.enlarged {
                 expansion.previewed = None;
             }
         }
         let target = f64::from(expansion.open);
         let (omega, damping) = expansion.strip_spring();
-        if let Some(strip_in) = advance_motion(
-            &mut expansion.strip_motion,
-            omega,
-            damping,
-            target,
-            now,
-            longest_side,
-        ) {
-            expansion.strip_in = strip_in;
-            self.needs_redraw |= expansion.strip_motion.is_some();
-        }
-        let Some(progress) = advance_motion(
-            &mut expansion.motion,
-            OMEGA,
-            DAMPING,
-            target,
-            now,
-            longest_side,
-        ) else {
+        let strip_in = expansion
+            .strip_in
+            .advance(omega, damping, target, now, longest_side);
+        self.needs_redraw |= strip_in == Some(true);
+        let Some(moving) = expansion
+            .progress
+            .advance(OMEGA, DAMPING, target, now, longest_side)
+        else {
             return;
         };
-        expansion.progress = progress;
-        if expansion.motion.is_some() {
+        if moving {
             self.needs_redraw = true;
         } else if !expansion.open {
             expansion.openings += 1;
             expansion.strip = Strip::default();
-            expansion.strip_in = 0.0;
-            expansion.strip_motion = None;
+            expansion.strip_in = Spring::default();
             expansion.app = None;
             if self.slide.is_none() {
                 self.suspend_hidden_desktops(now);
@@ -534,7 +490,7 @@ impl State {
         let Some(flight) = &expansion.flight else {
             return;
         };
-        if flight.motion.is_none() {
+        if !flight.flown.moving() {
             if !(flight.window.alive() && waiting(&flight.window)) {
                 self.expansion.flight = None;
             }
@@ -555,31 +511,22 @@ impl State {
             self.needs_redraw = true;
             return;
         }
-        let flown = stride.and_then(|stride| {
-            advance_motion(
-                &mut flight.motion,
-                DROP_OMEGA,
-                DROP_DAMPING,
-                1.0,
-                now,
-                stride,
-            )
+        let moving = stride.and_then(|stride| {
+            flight
+                .flown
+                .advance(DROP_OMEGA, DROP_DAMPING, 1.0, now, stride)
         });
-        match flown {
-            Some(flown) if flight.motion.is_some() => {
-                flight.flown = flown;
-                self.needs_redraw = true;
-            }
+        match moving {
+            Some(true) => self.needs_redraw = true,
             _ if matches!(flight.landing, Landing::Split(..)) => {
-                flight.motion = None;
-                flight.flown = 1.0;
+                flight.flown = Spring::resting(1.0);
                 self.needs_redraw = true;
                 if let Some(flight) = &self.expansion.flight {
                     self.split_flight(flight);
                 }
             }
             _ => {
-                flight.motion = None;
+                flight.flown.motion = None;
                 self.land_flight();
             }
         }
@@ -601,7 +548,7 @@ impl State {
                 let Some(output) = self.output_geometry() else {
                     return;
                 };
-                if flight.motion.is_some()
+                if flight.flown.moving()
                     && let Some(slot) = window.user_data().get::<Slot>()
                     && let Some(drawn) =
                         self.expansion
@@ -624,7 +571,7 @@ impl State {
                 self.rearrange_expansion();
             }
             Landing::Split(..) => {
-                if flight.motion.is_some() {
+                if flight.flown.moving() {
                     self.split_flight(&flight);
                 }
             }
@@ -647,8 +594,8 @@ impl State {
         let (strip_from, strip_velocity) = self.expansion.strip_at(now);
         let entering = open
             && !self.expansion.held
-            && self.expansion.motion.is_none()
-            && self.expansion.progress == 0.0;
+            && !self.expansion.progress.moving()
+            && self.expansion.progress.value == 0.0;
         let strip_start = if entering {
             now + Duration::from_millis(ctdesign::SPACES_STRIP_ENTRY_DELAY_MS)
         } else {
@@ -656,16 +603,14 @@ impl State {
         };
         self.expansion.open = open;
         self.expansion.held = false;
-        self.expansion.motion = Some(Motion::new(from, velocity, now));
-        self.expansion.strip_motion = Some(Motion::new(strip_from, strip_velocity, strip_start));
+        self.expansion.progress.motion = Some(Motion::new(from, velocity, now));
+        self.expansion.strip_in.motion = Some(Motion::new(strip_from, strip_velocity, strip_start));
         self.needs_redraw = true;
     }
 
     pub fn hold_expansion(&mut self, progress: f64) {
-        self.expansion.progress = progress;
-        self.expansion.motion = None;
-        self.expansion.strip_in = progress;
-        self.expansion.strip_motion = None;
+        self.expansion.progress = Spring::resting(progress);
+        self.expansion.strip_in = Spring::resting(progress);
         self.expansion.held = true;
         self.needs_redraw = true;
     }
@@ -677,9 +622,12 @@ impl State {
             self.close_expansion(None, time);
         }
         let expansion = &mut self.expansion;
-        for motion in [&mut expansion.motion, &mut expansion.strip_motion]
-            .into_iter()
-            .flatten()
+        for motion in [
+            &mut expansion.progress.motion,
+            &mut expansion.strip_in.motion,
+        ]
+        .into_iter()
+        .flatten()
         {
             motion.velocity = velocity;
         }
@@ -944,7 +892,7 @@ impl State {
             expansion.preview_target = target;
             expansion.enlarged = true;
         }
-        expansion.preview = Some(Motion::new(from, velocity, now));
+        expansion.previewing.motion = Some(Motion::new(from, velocity, now));
         self.needs_redraw = true;
     }
 
@@ -1007,8 +955,7 @@ impl State {
             from: self.expansion.held_drawn(&dragged, frame.size, location),
             window: dragged.window,
             landing: Landing::Slot,
-            flown: 0.0,
-            motion: Some(Motion::new(0.0, 0.0, self.start_time.elapsed())),
+            flown: Spring::new(0.0, 0.0, self.start_time.elapsed()),
         })
     }
 
