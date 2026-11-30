@@ -15,7 +15,9 @@ wlr-layer-shell's Background layer, `malaysia-wallpaper`, is the wallpaper of
 every Desktop; no other program may be the wallpaper. A BarrierKit app that
 asks for it through `limitless_effects_v1` gets macOS's `sidebar` material
 behind that part of its window: the desktop blurred, saturated and veiled,
-the first of the glass tests.
+the first of the glass tests. Through `limitless_focus_manager_v1` it tells
+such an app the average colour of the wallpaper behind its window, so the
+app tints its background as macOS does.
 It runs in two ways:
 
 - **Directly on a display.** Started from a TTY by a normal user, it takes its

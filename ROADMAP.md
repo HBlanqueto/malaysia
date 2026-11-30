@@ -108,6 +108,7 @@ scale of 5/3):
 | 45 | `malaysia-wallpaper`: `smithay-client-toolkit`, `wgpu` on Vulkan only and `libheif-rs` | the primary picture of a HEIC (a macOS wallpaper) fills one Background surface per display, sharp at scale 2, on RADV through `linux-dmabuf` or on lavapipe through shared memory | done |
 | 46 | Video wallpapers with `ferricast-player` and VA-API | an MP4, MOV, MKV or WebM loops behind the Desktops, its NV12 frames turned to colour on the GPU with the stream's matrix and range, paced by its clock and the frame callbacks: H.264 at 1080p30 costs 6 to 7 % of a core on the GPU against 47 % in software, and one frame a second while hidden | done |
 | 47 | `limitless_effects_v1`, with the `sidebar` material behind a window | Fushi's sidebar shows the desktop behind it blurred, saturated and veiled as macOS measures it, cut to the window's corner; a window that is not the main one, or one scaled in Expansion or in a thumbnail, gets the material's solid | done |
+| 48 | `limitless_focus_manager_v1` at version 3, with its `wallpaper` event | a BarrierKit window takes the tint of the wallpaper behind it: the compositor averages the wallpaper under each window's frame, from a copy of one texel per 32 points taken at most once a second, and tells the window when that colour changes, as it moves, is resized or the wallpaper changes | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -270,7 +271,11 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   scroll edge, subsurfaces, popups and `ext-background-effect-v1` are not.
   The effect's own radius is ignored (the window's corner cuts it), at most
   4 rectangles count where the protocol allows 16, macOS's 5 % colour layer
-  is left out, and Reduce Transparency and Increase Contrast do nothing.
+  is left out. With `reduce_transparency` or `contrast` in
+  `appearance.domain` nothing blurs: a material and Expansion's strip are
+  their solids, but the sidebar's solid is the one of a window that is not
+  main, where macOS measures 246 and 56, because `ctdesign` has no token
+  for it.
   The material turns from the solid to the blur when Expansion or the
   full-screen growth ends. Any client may ask for it, though the protocol
   is meant for BarrierKit's. Its cost on the GPU is not measured.
@@ -665,6 +670,21 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   scale, so it loses a few pixels of height the first time its state changes.
 
 ## Not verified
+
+- The sidebar's edge mask (2026-11-30), nested on llvmpipe with Fushi over
+  `Sonoma.heic`: the veil lets 14.8 % through 1 point from the window's
+  left edge and under 1 % from 115 points on, in light and dark, as the
+  probe in `~/src/sidebar-probe` measures on macOS 27.2, with BarrierKit's
+  `MATERIAL_SIDEBAR_EDGE_*` tokens at `14aeeb2`. Not checked: the top and bottom edges, a scale other than 1, and the
+  content that macOS lets in at the divider, which nothing draws yet.
+
+- The wallpaper tint (step 48), nested on llvmpipe in the box of `vm.sh`
+  with the dark scheme and `Sonoma.heic`: Fushi is sent 0x9D6B6B and its
+  background turns from 30 to 41, 35, 35, where macOS's measured mix gives
+  37, 35, 35; the difference is BarrierKit's tint model. Not checked: a
+  moved or resized window, a video wallpaper, a fractional scale, a hardware
+  GPU and directly on DRM. The `bar`, `bar_height`, `desktop` and `glass`
+  events of the protocol are not sent.
 
 - The material (step 47), nested on RADV with the dark scheme, Fushi at
   BarrierKit `6a47b0f`: the sidebar blurs the wallpaper while Fushi is the

@@ -18,6 +18,8 @@ use smithay::wayland::shell::wlr_layer::{
 use crate::protocols::sibling;
 use crate::state::State;
 
+pub mod tint;
+
 const HIDDEN_FRAME_INTERVAL: Duration = Duration::from_secs(1);
 
 pub fn wallpapers(
@@ -56,7 +58,7 @@ pub fn send_wallpaper_frames(output: &Output, time: Duration) {
 }
 
 impl State {
-    pub fn commit_wallpaper(&self, root: &WlSurface) {
+    pub fn commit_wallpaper(&mut self, root: &WlSurface) {
         let mut layers = layer_map_for_output(&self.output);
         if let Some(layer) = layers
             .layer_for_surface(root, WindowSurfaceType::TOPLEVEL)
@@ -68,6 +70,7 @@ impl State {
                 return;
             }
             layers.arrange();
+            self.wallpaper_changed = true;
             layer.layer_surface().send_pending_configure();
         }
     }
@@ -100,6 +103,7 @@ impl WlrLayerShellHandler for State {
 
     fn layer_destroyed(&mut self, surface: WlrLayerSurface) {
         self.needs_redraw = true;
+        self.wallpaper_sample = None;
         let mut layers = layer_map_for_output(&self.output);
         if let Some(layer) = layers
             .layer_for_surface(surface.wl_surface(), WindowSurfaceType::TOPLEVEL)

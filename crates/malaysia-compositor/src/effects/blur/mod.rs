@@ -60,6 +60,7 @@ pub fn compile(renderer: &mut GlesRenderer) -> Result<Option<Programs>, GlesErro
                 UniformName::new("radius", UniformType::_1f),
                 UniformName::new("curve", UniformType::_4f),
                 UniformName::new("rise", UniformType::_1f),
+                UniformName::new("edge", UniformType::_4f),
             ],
         )?,
     }))
@@ -320,6 +321,16 @@ impl RenderElement<GlesRenderer> for Backdrop {
         let frame_down = in_frame(0, texels.h) - origin;
         let material = &self.material;
         let size = self.shape.bounds.size;
+        let scale = self.scale as f32;
+        let narrow_side = self.area.size.w.min(self.area.size.h) as f32;
+        let edge = material.edge.map_or([0.0, 1.0, 0.0, 1.0], |edge| {
+            [
+                edge.near,
+                edge.near_length * scale,
+                edge.far,
+                edge.far_reach * narrow_side,
+            ]
+        });
         frame.render_texture_from_to(
             &textures.eighth,
             src,
@@ -346,6 +357,7 @@ impl RenderElement<GlesRenderer> for Backdrop {
                 Uniform::new("radius", self.shape.radius),
                 Uniform::new("curve", self.shape.curve.bezier),
                 Uniform::new("rise", self.shape.curve.rise),
+                Uniform::new("edge", edge),
             ],
         )
     }

@@ -35,6 +35,7 @@ use crate::backend::winit::Winit;
 use crate::effects::{
     Backdrop, Badge, Clipped, Effects, Lines, Name, Placement, Shadow, Title, round_edges,
 };
+use crate::wallpaper::tint::Sample;
 use crate::wallpaper::{send_wallpaper_frames, update_wallpaper_scanout, wallpapers};
 use crate::workspaces::desktops::{MAX_DESKTOPS, Slide, desktop_x, gap, gap_x, stride};
 use crate::workspaces::expansion::strip::{Hit, add_centre, close_centre, pill, split_shares};
@@ -463,6 +464,8 @@ pub struct State {
     pub suppressed_keys: Vec<Keycode>,
     pub cursor_status: CursorImageStatus,
     pub frame_elements: Vec<Element>,
+    pub wallpaper_sample: Option<Sample>,
+    pub wallpaper_changed: bool,
 }
 
 #[derive(Default)]
@@ -493,6 +496,7 @@ impl State {
         self.advance_slide(now);
         self.advance_growth(now);
         self.advance_expansion(now);
+        self.tint_windows();
         self.frame_pending = true;
         let pointer = self.seat.get_pointer().unwrap().current_location();
         let layers = layer_map_for_output(&self.output);

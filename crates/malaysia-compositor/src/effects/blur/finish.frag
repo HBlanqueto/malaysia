@@ -15,15 +15,23 @@ uniform vec2 frame_across;
 uniform vec2 frame_down;
 uniform vec2 frame_size;
 uniform float radius;
+uniform vec4 edge;
 
 float coverage(vec2 edge, float corner_radius);
+
+float through(float distance) {
+    return edge.x * exp(-distance / edge.y) + edge.z * exp(-distance / edge.w);
+}
 
 void main() {
     vec2 inside = clamp(v_coords, 0.5 * texel, (valid - 0.5) * texel);
     vec3 color = texture2D(tex, inside).rgb;
     float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
     color = clamp(luma + saturation * (color - luma), 0.0, 1.0);
-    color = max(min(veil.rgb + color * (1.0 - veil.a), cap), floor_level);
     vec2 position = floor(frame_origin + v_coords.x * frame_across + v_coords.y * frame_down) + 0.5;
-    gl_FragColor = vec4(color, 1.0) * coverage(min(position, frame_size - position), radius);
+    vec2 far_side = frame_size - position;
+    float thinned = through(position.x) + through(position.y) + through(far_side.x) + through(far_side.y);
+    float opacity = clamp(veil.a - thinned, 0.0, veil.a);
+    color = max(min(veil.rgb * (opacity / veil.a) + color * (1.0 - opacity), cap), floor_level);
+    gl_FragColor = vec4(color, 1.0) * coverage(min(position, far_side), radius);
 }

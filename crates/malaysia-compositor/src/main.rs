@@ -16,6 +16,7 @@ use std::time::Instant;
 
 use limitless::server::effects::limitless_effects_v1::limitless_effects_v1::LimitlessEffectsV1;
 use limitless::server::expansion::limitless_expansion_v1::limitless_expansion_v1::LimitlessExpansionV1;
+use limitless::server::focus::limitless_focus_v1::limitless_focus_manager_v1::LimitlessFocusManagerV1;
 use limitless::server::style::limitless_window_style_v1::limitless_window_style_v1::LimitlessWindowStyleV1;
 use smithay::backend::egl::EGLDevice;
 use smithay::backend::renderer::ImportDma;
@@ -42,6 +43,7 @@ use crate::backend::winit::Winit;
 use crate::input::{REPEAT_DELAY, REPEAT_RATE};
 use crate::protocols::effects::EffectsManager;
 use crate::protocols::expansion_toggle::ExpansionToggle;
+use crate::protocols::focus::FocusManager;
 use crate::protocols::window_style::WindowStyle;
 use crate::state::{Backend, ClientState, State};
 use crate::workspaces::expansion::Expansion;
@@ -136,6 +138,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         protocols::expansion_toggle::VERSION,
         ExpansionToggle,
     );
+    display_handle.create_global::<State, LimitlessFocusManagerV1, _>(
+        protocols::focus::VERSION,
+        FocusManager,
+    );
     display_handle
         .create_global::<State, LimitlessEffectsV1, _>(protocols::effects::VERSION, EffectsManager);
 
@@ -178,6 +184,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         suppressed_keys: Vec::new(),
         cursor_status: CursorImageStatus::default_named(),
         frame_elements: Vec::new(),
+        wallpaper_sample: None,
+        wallpaper_changed: false,
     };
     if let Err(error) = config::watch_appearance(&state.loop_handle) {
         tracing::warn!(%error, "the appearance is not followed live");

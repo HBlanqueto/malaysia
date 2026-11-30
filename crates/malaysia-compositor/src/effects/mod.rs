@@ -54,6 +54,7 @@ pub struct Effects {
     lines: GlesPixelProgram,
     shadow: GlesPixelProgram,
     badge: GlesPixelProgram,
+    blur: Option<blur::Programs>,
     backdrop: Option<blur::Programs>,
     sidebar: blur::Material,
     curve: Curve,
@@ -153,12 +154,14 @@ fn solid(id: &Id, geometry: Rectangle<i32, Physical>, color: ctdesign::Rgba) -> 
 
 impl Effects {
     pub fn new(renderer: &mut GlesRenderer) -> Result<Effects, GlesError> {
+        let blur = blur::compile(renderer)?;
         Ok(Effects {
             clip: clip::compile(renderer)?,
             lines: lines::compile(renderer)?,
             shadow: shadow::compile(renderer)?,
             badge: badge::compile(renderer)?,
-            backdrop: blur::compile(renderer)?,
+            backdrop: blur.clone(),
+            blur,
             sidebar: blur::SIDEBAR[0],
             curve: Curve::new(ctdesign::CORNER_WINDOW.smoothing),
             gap: Id::new(),
@@ -173,7 +176,7 @@ impl Effects {
         })
     }
 
-    pub fn restyle(&mut self, dark: bool, ring: ctdesign::Rgba) {
+    pub fn restyle(&mut self, dark: bool, ring: ctdesign::Rgba, transparency_reduced: bool) {
         (self.lines_scheme, self.shadow_scheme) = if dark {
             (ctdesign::FRAME_LINES_DARK, ctdesign::WINDOW_SHADOW_DARK)
         } else {
@@ -181,6 +184,7 @@ impl Effects {
         };
         self.strip.ring_color = ring;
         self.sidebar = blur::SIDEBAR[usize::from(dark)];
+        self.backdrop = self.blur.clone().filter(|_| !transparency_reduced);
         self.style.increment();
     }
 

@@ -40,7 +40,7 @@ impl State {
             Backend::Drm(drm) => &mut drm.effects,
             Backend::Winit(winit) => &mut winit.effects,
         };
-        effects.restyle(dark, ring);
+        effects.restyle(dark, ring, config.transparency_reduced());
         self.needs_redraw = true;
     }
 }
