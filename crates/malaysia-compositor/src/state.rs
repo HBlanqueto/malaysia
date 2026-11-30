@@ -53,6 +53,7 @@ render_elements! {
     Shadow=Shadow,
     Solid=SolidColorRenderElement,
     Badge=Badge,
+    Veil=CropRenderElement<Badge>,
     Backdrop=Backdrop,
     Text=CropRenderElement<TextureRenderElement<GlesTexture>>,
 }

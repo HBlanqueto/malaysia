@@ -107,6 +107,7 @@ scale of 5/3):
 | 44 | `linux-dmabuf`, with default feedback on the renderer's render node | with a hardware GPU, `eglgears_wayland` and `vkcube` draw on it, next to `foot` on shared memory; with a software or virtual GPU the global is not offered, and a buffer that fails to import is refused | done |
 | 45 | `malaysia-wallpaper`: `smithay-client-toolkit`, `wgpu` on Vulkan only and `libheif-rs` | the primary picture of a HEIC (a macOS wallpaper) fills one Background surface per display, sharp at scale 2, on RADV through `linux-dmabuf` or on lavapipe through shared memory | done |
 | 46 | Video wallpapers with `ferricast-player` and VA-API | an MP4, MOV, MKV or WebM loops behind the Desktops, its NV12 frames turned to colour on the GPU with the stream's matrix and range, paced by its clock and the frame callbacks: H.264 at 1080p30 costs 6 to 7 % of a core on the GPU against 47 % in software, and one frame a second while hidden | done |
+| 47 | `limitless_effects_v1`, with the `sidebar` material behind a window | Fushi's sidebar shows the desktop behind it blurred, saturated and veiled as macOS measures it, cut to the window's corner; a window that is not the main one, or one scaled in Expansion or in a thumbnail, gets the material's solid | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -262,6 +263,17 @@ screenshots to `dir`). What only real hardware can prove is marked here as
 **not verified on hardware** until someone runs it.
 
 ## Known gaps
+
+- The material (step 47) is the first of the glass tests. Only `sidebar`
+  with `behind_window` on a window's own surface is drawn: the other
+  materials, `within_window`, the glass objects (lens, rim, specular), the
+  scroll edge, subsurfaces, popups and `ext-background-effect-v1` are not.
+  The effect's own radius is ignored (the window's corner cuts it), at most
+  4 rectangles count where the protocol allows 16, macOS's 5 % colour layer
+  is left out, and Reduce Transparency and Increase Contrast do nothing.
+  The material turns from the solid to the blur when Expansion or the
+  full-screen growth ends. Any client may ask for it, though the protocol
+  is meant for BarrierKit's. Its cost on the GPU is not measured.
 
 - `malaysia-wallpaper` takes its picture as an argument: there is no
   wallpaper store or Settings yet, and the same picture fills every display
@@ -653,6 +665,14 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   scale, so it loses a few pixels of height the first time its state changes.
 
 ## Not verified
+
+- The material (step 47), nested on RADV with the dark scheme, Fushi at
+  BarrierKit `6a47b0f`: the sidebar blurs the wallpaper while Fushi is the
+  main window, turns to the solid when a terminal takes the focus and in
+  Expansion, and Expansion's strip is pixel-identical to the step before.
+  Not checked: the light scheme, levels against a macOS capture, a
+  fractional scale, a resize, the strip's thumbnail of such a window,
+  directly on DRM and the NixOS machine.
 
 - The private globals (2026-11-30), nested: a copy of `malaysia-wallpaper`
   and one of `malaysia-expansion` run from another folder are refused, the

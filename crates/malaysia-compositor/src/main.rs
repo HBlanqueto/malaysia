@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, LazyLock};
 use std::time::Instant;
 
+use limitless::server::effects::limitless_effects_v1::limitless_effects_v1::LimitlessEffectsV1;
 use limitless::server::expansion::limitless_expansion_v1::limitless_expansion_v1::LimitlessExpansionV1;
 use limitless::server::style::limitless_window_style_v1::limitless_window_style_v1::LimitlessWindowStyleV1;
 use smithay::backend::egl::EGLDevice;
@@ -39,6 +40,7 @@ use tracing_subscriber::{filter::Targets, fmt, prelude::*};
 use crate::backend::drm::Drm;
 use crate::backend::winit::Winit;
 use crate::input::{REPEAT_DELAY, REPEAT_RATE};
+use crate::protocols::effects::EffectsManager;
 use crate::protocols::expansion_toggle::ExpansionToggle;
 use crate::protocols::window_style::WindowStyle;
 use crate::state::{Backend, ClientState, State};
@@ -134,6 +136,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         protocols::expansion_toggle::VERSION,
         ExpansionToggle,
     );
+    display_handle
+        .create_global::<State, LimitlessEffectsV1, _>(protocols::effects::VERSION, EffectsManager);
 
     let mut dmabuf_state = DmabufState::new();
     match dmabuf_feedback(&mut backend) {

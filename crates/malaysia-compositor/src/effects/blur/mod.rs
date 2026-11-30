@@ -11,9 +11,13 @@ use smithay::backend::renderer::{
     Bind, Blit, BlitFrame, Frame, FrameContext, Offscreen, Renderer, Texture, TextureFilter,
 };
 use smithay::utils::user_data::UserDataMap;
-use smithay::utils::{Buffer, Physical, Rectangle, Scale, Size, Transform};
+use smithay::utils::{Buffer, Physical, Point, Rectangle, Scale, Size, Transform};
 
-use super::pixels;
+use super::Shape;
+
+mod material;
+
+pub use material::{Material, SIDEBAR, STRIP};
 
 const REDUCTION: f32 = 8.0;
 
@@ -38,37 +42,38 @@ pub fn compile(renderer: &mut GlesRenderer) -> Result<Option<Programs>, GlesErro
             ],
         )?,
         finish: renderer.compile_custom_texture_shader(
-            include_str!("finish.frag"),
+            concat!(
+                include_str!("finish.frag"),
+                include_str!("../corner/coverage.glsl")
+            ),
             &[
                 UniformName::new("texel", UniformType::_2f),
                 UniformName::new("valid", UniformType::_2f),
                 UniformName::new("saturation", UniformType::_1f),
                 UniformName::new("veil", UniformType::_4f),
                 UniformName::new("cap", UniformType::_1f),
+                UniformName::new("floor_level", UniformType::_1f),
+                UniformName::new("frame_origin", UniformType::_2f),
+                UniformName::new("frame_across", UniformType::_2f),
+                UniformName::new("frame_down", UniformType::_2f),
+                UniformName::new("frame_size", UniformType::_2f),
+                UniformName::new("radius", UniformType::_1f),
+                UniformName::new("curve", UniformType::_4f),
+                UniformName::new("rise", UniformType::_1f),
             ],
         )?,
     }))
 }
 
 pub struct Backdrop {
-    id: Id,
-    area: Rectangle<i32, Physical>,
-    capacity: Size<i32, Physical>,
-    sigma: f32,
-    programs: Programs,
-}
-
-impl Backdrop {
-    pub fn new(id: Id, area: Rectangle<i32, Physical>, scale: f64, programs: Programs) -> Backdrop {
-        let tallest = pixels(f64::from(ctdesign::SPACES_STRIP_EXPANDED_HEIGHT), scale) + 1;
-        Backdrop {
-            id,
-            area,
-            capacity: Size::from((area.size.w, tallest)),
-            sigma: ctdesign::SPACES_STRIP_BLUR * scale as f32 / REDUCTION,
-            programs,
-        }
-    }
+    pub(in crate::effects) id: Id,
+    pub(in crate::effects) commit: CommitCounter,
+    pub(in crate::effects) area: Rectangle<i32, Physical>,
+    pub(in crate::effects) capacity: Size<i32, Physical>,
+    pub(in crate::effects) shape: Shape,
+    pub(in crate::effects) material: Material,
+    pub(in crate::effects) scale: f64,
+    pub(in crate::effects) programs: Programs,
 }
 
 struct Textures {
@@ -172,7 +177,7 @@ impl Element for Backdrop {
     }
 
     fn current_commit(&self) -> CommitCounter {
-        CommitCounter::default()
+        self.commit
     }
 
     fn src(&self) -> Rectangle<f64, Buffer> {
@@ -202,7 +207,10 @@ impl RenderElement<GlesRenderer> for Backdrop {
         let mut slot = cache
             .get_or_insert(|| RefCell::new(None::<Textures>))
             .borrow_mut();
-        let textures = match slot.take().filter(|kept| kept.capacity == self.capacity) {
+        let holds = |kept: &Textures| {
+            kept.capacity.w >= visible.size.w && kept.capacity.h >= visible.size.h
+        };
+        let textures = match slot.take().filter(holds) {
             Some(kept) => kept,
             None => Textures::new(frame.renderer().as_mut(), self.capacity)?,
         };
@@ -242,13 +250,14 @@ impl RenderElement<GlesRenderer> for Backdrop {
             )
             .map(drop)?;
         drop(eighth_target);
+        let sigma = self.material.blur * self.scale as f32 / REDUCTION;
         blur_pass(
             renderer,
             &textures.eighth,
             &mut textures.across,
             eighth,
             [1.0, 0.0],
-            self.sigma,
+            sigma,
             &self.programs.blur,
         )?;
         blur_pass(
@@ -257,7 +266,7 @@ impl RenderElement<GlesRenderer> for Backdrop {
             &mut textures.eighth,
             eighth,
             [0.0, 1.0],
-            self.sigma,
+            sigma,
             &self.programs.blur,
         )?;
         Ok(())
@@ -296,6 +305,21 @@ impl RenderElement<GlesRenderer> for Backdrop {
                 .into(),
         );
         let transform = frame.transformation();
+        let framebuffer = transform.transform_size(frame.output_size()).to_f64();
+        let texels = textures.eighth.size();
+        let in_frame = |x: i32, y: i32| {
+            let on_framebuffer =
+                visible.loc.to_f64() + Point::from((f64::from(x) / across, f64::from(y) / down));
+            transform
+                .invert()
+                .transform_point_in(on_framebuffer, &framebuffer)
+                - self.shape.bounds.loc.to_f64()
+        };
+        let origin = in_frame(0, 0);
+        let frame_across = in_frame(texels.w, 0) - origin;
+        let frame_down = in_frame(0, texels.h) - origin;
+        let material = &self.material;
+        let size = self.shape.bounds.size;
         frame.render_texture_from_to(
             &textures.eighth,
             src,
@@ -308,9 +332,20 @@ impl RenderElement<GlesRenderer> for Backdrop {
             &[
                 Uniform::new("texel", texel(&textures.eighth)),
                 Uniform::new("valid", [blurred.w as f32, blurred.h as f32]),
-                Uniform::new("saturation", ctdesign::SPACES_STRIP_SATURATION),
-                Uniform::new("veil", ctdesign::SPACES_STRIP_TINT.premultiplied()),
-                Uniform::new("cap", ctdesign::SPACES_STRIP_CAP),
+                Uniform::new("saturation", material.saturation),
+                Uniform::new("veil", material.veil.premultiplied()),
+                Uniform::new("cap", material.cap),
+                Uniform::new("floor_level", material.floor),
+                Uniform::new("frame_origin", [origin.x as f32, origin.y as f32]),
+                Uniform::new(
+                    "frame_across",
+                    [frame_across.x as f32, frame_across.y as f32],
+                ),
+                Uniform::new("frame_down", [frame_down.x as f32, frame_down.y as f32]),
+                Uniform::new("frame_size", [size.w as f32, size.h as f32]),
+                Uniform::new("radius", self.shape.radius),
+                Uniform::new("curve", self.shape.curve.bezier),
+                Uniform::new("rise", self.shape.curve.rise),
             ],
         )
     }

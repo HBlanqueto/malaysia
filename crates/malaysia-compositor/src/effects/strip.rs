@@ -10,12 +10,19 @@ use smithay::backend::renderer::element::{Id, Kind};
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::renderer::utils::CommitCounter;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::{FrameExtents, Physical, Point, Rectangle};
+use smithay::utils::{FrameExtents, Physical, Point, Rectangle, Size};
+use smithay::wayland::compositor::with_states;
 
 use super::label::{Name, centred};
-use super::{Backdrop, Badge, Clipped, Effects, Lines, Placement, Shadow, pixels, shadow, solid};
+use super::{
+    Backdrop, Badge, Clipped, Effects, Lines, Placement, Shadow, blur, material_area, pixels,
+    shadow, solid,
+};
+use crate::protocols::effects::{MAX_RECTS, sidebar_rects};
 use crate::state::Element;
 use crate::workspaces::desktops::MAX_DESKTOPS;
+
+struct ThumbnailMaterials([Id; MAX_RECTS]);
 
 pub struct Chrome {
     bar: Id,
@@ -146,6 +153,27 @@ impl Effects {
             };
             CropRenderElement::from_element(clipped, scale, thumbnail).map(Element::Thumbnail)
         }));
+        let rects = sidebar_rects(surface);
+        with_states(surface, |states| {
+            let ids = &states
+                .data_map
+                .get_or_insert(|| ThumbnailMaterials(std::array::from_fn(|_| Id::new())))
+                .0;
+            for (rect, id) in rects.into_iter().zip(ids) {
+                let Some(area) =
+                    material_area(rect, location, desktop_offset, thumbnail, scale, expansion)
+                else {
+                    continue;
+                };
+                frame.push(Element::Solid(SolidColorRenderElement::new(
+                    id.clone(),
+                    area,
+                    self.style,
+                    self.sidebar.solid.premultiplied(),
+                    Kind::Unspecified,
+                )));
+            }
+        });
     }
 
     pub fn push_desktop_names<'a>(
@@ -271,13 +299,20 @@ impl Effects {
             ));
         }
         frame.push(match &self.backdrop {
-            Some(programs) => Element::Backdrop(Backdrop::new(
-                self.strip.bar.clone(),
-                strip,
+            Some(programs) => Element::Backdrop(Backdrop {
+                id: self.strip.bar.clone(),
+                commit: CommitCounter::default(),
+                area: strip,
+                capacity: Size::from((
+                    strip.size.w,
+                    pixels(f64::from(ctdesign::SPACES_STRIP_EXPANDED_HEIGHT), scale) + 1,
+                )),
+                shape: self.shape(strip, 0.0),
+                material: blur::STRIP,
                 scale,
-                programs.clone(),
-            )),
-            None => solid(&self.strip.bar, strip, ctdesign::SPACES_STRIP_TINT),
+                programs: programs.clone(),
+            }),
+            None => solid(&self.strip.bar, strip, blur::STRIP.solid),
         });
         if !open {
             return;

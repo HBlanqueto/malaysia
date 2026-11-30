@@ -14,6 +14,7 @@ use smithay::backend::renderer::element::solid::SolidColorRenderElement;
 use smithay::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, render_elements_from_surface_tree,
 };
+use smithay::backend::renderer::element::utils::CropRenderElement;
 use smithay::backend::renderer::element::{Id, Kind};
 use smithay::backend::renderer::gles::{GlesError, GlesPixelProgram, GlesRenderer, GlesTexProgram};
 use smithay::backend::renderer::utils::CommitCounter;
@@ -27,6 +28,7 @@ pub use label::{Name, app_id, with_text};
 pub use lines::Lines;
 pub use shadow::Shadow;
 
+use crate::protocols::effects::{MAX_RECTS, sidebar_rects};
 use crate::protocols::window_style::corner_radius;
 use crate::state::Element;
 use corner::Curve;
@@ -53,6 +55,7 @@ pub struct Effects {
     shadow: GlesPixelProgram,
     badge: GlesPixelProgram,
     backdrop: Option<blur::Programs>,
+    sidebar: blur::Material,
     curve: Curve,
     gap: Id,
     capsule: Id,
@@ -84,6 +87,7 @@ struct Look {
 struct Drawn {
     lines: Id,
     shadow: Id,
+    materials: [Id; MAX_RECTS],
     commit: CommitCounter,
     look: Option<Look>,
 }
@@ -95,6 +99,7 @@ fn drawn(window: &Window, look: Look) -> RefMut<'_, Drawn> {
             RefCell::new(Drawn {
                 lines: Id::new(),
                 shadow: Id::new(),
+                materials: std::array::from_fn(|_| Id::new()),
                 commit: CommitCounter::default(),
                 look: None,
             })
@@ -109,6 +114,31 @@ fn drawn(window: &Window, look: Look) -> RefMut<'_, Drawn> {
 
 fn pixels(points: f64, scale: f64) -> i32 {
     (points * scale).round().max(1.0) as i32
+}
+
+const CAPACITY_STEP: i32 = 256;
+
+fn material_area(
+    rect: Rectangle<i32, Logical>,
+    surface: Point<i32, Physical>,
+    origin: Point<i32, Physical>,
+    clip: Rectangle<i32, Physical>,
+    scale: f64,
+    expansion: f64,
+) -> Option<Rectangle<i32, Physical>> {
+    let origin = origin.to_f64();
+    let loc = surface.to_f64() + rect.loc.to_f64().to_physical(scale);
+    let scaled = Rectangle::new(
+        origin + (loc - origin).upscale(expansion),
+        rect.size.to_f64().to_physical(scale).upscale(expansion),
+    );
+    round_edges(scaled)
+        .intersection(clip)
+        .filter(|area| !area.is_empty())
+}
+
+fn stepped(length: i32) -> i32 {
+    (length + CAPACITY_STEP - 1) / CAPACITY_STEP * CAPACITY_STEP
 }
 
 fn solid(id: &Id, geometry: Rectangle<i32, Physical>, color: ctdesign::Rgba) -> Element {
@@ -129,6 +159,7 @@ impl Effects {
             shadow: shadow::compile(renderer)?,
             badge: badge::compile(renderer)?,
             backdrop: blur::compile(renderer)?,
+            sidebar: blur::SIDEBAR[0],
             curve: Curve::new(ctdesign::CORNER_WINDOW.smoothing),
             gap: Id::new(),
             capsule: Id::new(),
@@ -149,6 +180,7 @@ impl Effects {
             (ctdesign::FRAME_LINES_LIGHT, ctdesign::WINDOW_SHADOW_LIGHT)
         };
         self.strip.ring_color = ring;
+        self.sidebar = blur::SIDEBAR[usize::from(dark)];
         self.style.increment();
     }
 
@@ -314,6 +346,44 @@ impl Effects {
                 program: self.clip.clone(),
             })
         }));
+        let blurred = main && expansion == 1.0;
+        for (rect, id) in sidebar_rects(surface).into_iter().zip(&drawn.materials) {
+            let Some(area) = material_area(
+                rect,
+                location,
+                shape.bounds.loc,
+                shape.bounds,
+                scale,
+                expansion,
+            ) else {
+                continue;
+            };
+            frame.extend(match (&self.backdrop, blurred) {
+                (Some(programs), true) => Some(Element::Backdrop(Backdrop {
+                    id: id.clone(),
+                    commit: drawn.commit,
+                    area,
+                    capacity: Size::from((stepped(area.size.w), stepped(area.size.h))),
+                    shape,
+                    material: self.sidebar,
+                    scale,
+                    programs: programs.clone(),
+                })),
+                _ => {
+                    let mut veil = Badge::new(
+                        id.clone(),
+                        shape,
+                        self.sidebar.solid.premultiplied(),
+                        ctdesign::Rgba::TRANSPARENT.premultiplied(),
+                        0.0,
+                        0.0,
+                        self.badge.clone(),
+                    );
+                    veil.commit = drawn.commit;
+                    CropRenderElement::from_element(veil, scale, area).map(Element::Veil)
+                }
+            });
+        }
         if square {
             return;
         }
@@ -327,5 +397,31 @@ impl Effects {
             ctdesign::WINDOW_SHADOW_SPREAD * shadow_scale as f32,
             self.shadow.clone(),
         )));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_material_rect_maps_surface_points_to_output_pixels_clipped_to_the_window() {
+        let window = Rectangle::new((110, 220).into(), (300, 200).into());
+        let surface = Point::from((100, 210));
+        let tall = Rectangle::new((-10, 5).into(), (100, 500).into());
+        assert_eq!(
+            material_area(tall, surface, window.loc, window, 1.5, 1.0),
+            Some(Rectangle::new((110, 220).into(), (125, 200).into()))
+        );
+        assert_eq!(
+            material_area(Rectangle::default(), surface, window.loc, window, 1.5, 1.0),
+            None
+        );
+        let seven = Rectangle::new((7, 0).into(), (11, 10).into());
+        let screen = Rectangle::from_size((100, 100).into());
+        assert_eq!(
+            material_area(seven, Point::default(), Point::default(), screen, 1.5, 1.0),
+            Some(Rectangle::new((11, 0).into(), (16, 15).into()))
+        );
     }
 }
