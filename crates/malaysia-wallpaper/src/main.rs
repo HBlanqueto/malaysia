@@ -8,19 +8,24 @@ use std::time::Duration;
 use ferricast_player::{Clock, Due, Player};
 use libheif_rs::{ColorSpace, HeifContext, LibHeif, RgbChroma};
 use sctk::compositor::{CompositorHandler, CompositorState, FrameCallbackData};
-use sctk::output::{OutputHandler, OutputState};
+use sctk::dispatch2::Dispatch2;
+use sctk::output::{OutputHandler, OutputInfo, OutputState};
 use sctk::reexports::calloop::EventLoop;
 use sctk::reexports::calloop_wayland_source::WaylandSource;
 use sctk::reexports::client::globals::registry_queue_init;
 use sctk::reexports::client::protocol::wl_output::{Transform, WlOutput};
 use sctk::reexports::client::protocol::wl_surface::WlSurface;
-use sctk::reexports::client::{Connection, QueueHandle};
+use sctk::reexports::client::{Connection, Proxy, QueueHandle};
+use sctk::reexports::protocols::wp::viewporter::client::wp_viewport::WpViewport;
+use sctk::reexports::protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
 use sctk::registry::{ProvidesRegistryState, RegistryState};
 use sctk::shell::WaylandSurface;
 use sctk::shell::wlr_layer::{
     Anchor, Layer, LayerShell, LayerShellHandler, LayerSurface, LayerSurfaceConfigure,
 };
 use sctk::{delegate_dispatch2, delegate_registry, registry_handlers};
+use tracing_subscriber::filter::Targets;
+use tracing_subscriber::prelude::*;
 
 use crate::gpu::{Gpu, Picture};
 
@@ -29,9 +34,11 @@ const LATE_FRAME_LIMIT: Duration = Duration::from_millis(50);
 struct Wallpaper {
     target: wgpu::Surface<'static>,
     layer: LayerSurface,
+    viewport: WpViewport,
     output: WlOutput,
     size: (u32, u32),
-    scale: i32,
+    pixels: Option<(u32, u32)>,
+    destination: (u32, u32),
     buffer: (u32, u32),
     awaiting_frame: bool,
 }
@@ -42,13 +49,21 @@ impl Wallpaper {
     }
 
     fn buffer_size(&self) -> (u32, u32) {
-        let scale = self.scale as u32;
-        (self.size.0 * scale, self.size.1 * scale)
+        self.pixels.unwrap_or(self.size)
+    }
+
+    fn stale(&self) -> bool {
+        (self.destination, self.buffer) != (self.size, self.buffer_size())
     }
 
     fn draw(&mut self, gpu: &mut Gpu, qh: &QueueHandle<App>) {
         if !self.configured() || self.awaiting_frame {
             return;
+        }
+        if self.destination != self.size {
+            self.viewport
+                .set_destination(self.size.0 as i32, self.size.1 as i32);
+            self.destination = self.size;
         }
         let buffer = self.buffer_size();
         if buffer != self.buffer {
@@ -56,12 +71,16 @@ impl Wallpaper {
             self.buffer = buffer;
         }
         let surface = self.layer.wl_surface();
-        surface.set_buffer_scale(self.scale);
-        surface.frame(qh, FrameCallbackData(surface.clone()));
-        self.awaiting_frame = gpu.draw(&self.target, buffer) || {
-            gpu.configure(&self.target, buffer);
-            gpu.draw(&self.target, buffer)
+        let request_frame = || {
+            surface.frame(qh, FrameCallbackData(surface.clone()));
         };
+        self.awaiting_frame = gpu.draw(&self.target, buffer, request_frame) || {
+            gpu.configure(&self.target, buffer);
+            gpu.draw(&self.target, buffer, request_frame)
+        };
+        if !self.awaiting_frame {
+            self.size = (0, 0);
+        }
     }
 }
 
@@ -75,6 +94,7 @@ struct App {
     outputs: OutputState,
     compositor: CompositorState,
     layer_shell: LayerShell,
+    viewporter: WpViewporter,
     gpu: Gpu,
     video: Option<Video>,
     wallpapers: Vec<Wallpaper>,
@@ -93,17 +113,30 @@ impl App {
         let Some(video) = &mut self.video else {
             return Ok(());
         };
+        let mut rewound = false;
         loop {
-            let Some(frame) = video.player.next_frame()? else {
-                video.player.rewind()?;
-                video.clock = Clock::new(LATE_FRAME_LIMIT);
-                continue;
-            };
-            let frame = frame.into_cpu()?;
-            if video.clock.wait_for(frame.timestamp_us) != Due::Late {
-                self.gpu.show(&frame);
-                return Ok(());
+            match video
+                .player
+                .next_frame()
+                .and_then(|frame| frame.map(|frame| frame.into_cpu()).transpose())
+            {
+                Ok(Some(frame)) => {
+                    if video.clock.wait_for(frame.timestamp_us) != Due::Late {
+                        self.gpu.show(&frame);
+                        return Ok(());
+                    }
+                    continue;
+                }
+                Err(error) if !rewound => tracing::warn!(%error, "the video starts again"),
+                Ok(None) if !rewound => {}
+                result => {
+                    result?;
+                    return Err("the video has no frame after a rewind".into());
+                }
             }
+            video.player.rewind()?;
+            video.clock = Clock::new(LATE_FRAME_LIMIT);
+            rewound = true;
         }
     }
 
@@ -112,6 +145,11 @@ impl App {
             wallpaper.draw(&mut self.gpu, qh);
         }
     }
+}
+
+fn mode_pixels(info: &OutputInfo) -> Option<(u32, u32)> {
+    let mode = info.modes.iter().find(|mode| mode.current)?;
+    Some((mode.dimensions.0 as u32, mode.dimensions.1 as u32))
 }
 
 fn wallpaper_of<'a>(
@@ -135,26 +173,30 @@ fn open(path: &Path) -> Result<(Gpu, Option<Video>), Box<dyn Error>> {
             None,
         )?;
         let plane = image.planes().interleaved.ok_or("no RGBA plane")?;
-        let gpu = Gpu::new(Picture::Still {
-            width: plane.width,
-            height: plane.height,
-            stride: plane.stride,
-            pixels: plane.data,
-        })?;
-        return Ok((gpu, None));
+        return Ok((Gpu::new(Picture::Still(plane))?, None));
     }
     let mut player = Player::open(path)?;
-    let frame = player.next_frame()?.ok_or("the video has no frame")?;
+    let first = player.next_frame()?.ok_or("the video has no frame")?;
+    let color = player.video().color;
+    let (frame, video) = match player.next_frame()? {
+        Some(second) => {
+            let clock = Clock::new(LATE_FRAME_LIMIT);
+            (second, Some(Video { player, clock }))
+        }
+        None => (first, None),
+    };
     let gpu = Gpu::new(Picture::Video {
         frame: &frame.into_cpu()?,
-        color: player.video().color,
+        color,
     })?;
-    let clock = Clock::new(LATE_FRAME_LIMIT);
-    Ok((gpu, Some(Video { player, clock })))
+    Ok((gpu, video))
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    tracing_subscriber::fmt().init();
+    tracing_subscriber::fmt()
+        .finish()
+        .with("info,ferricast=warn".parse::<Targets>()?)
+        .init();
     let path = std::env::args_os()
         .nth(1)
         .ok_or("usage: malaysia-wallpaper <image.heic | video>")?;
@@ -167,6 +209,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         outputs: OutputState::new(&globals, &qh),
         compositor: CompositorState::bind(&globals, &qh)?,
         layer_shell: LayerShell::bind(&globals, &qh)?,
+        viewporter: globals.bind(&qh, 1..=1, NoEvents)?,
         gpu,
         video,
         wallpapers: Vec::new(),
@@ -208,22 +251,37 @@ impl OutputHandler for App {
                 return;
             }
         };
-        let scale = self
-            .outputs
-            .info(&output)
-            .map_or(1, |info| info.scale_factor);
+        let viewport = self
+            .viewporter
+            .get_viewport(layer.wl_surface(), qh, NoEvents);
+        let pixels = self.outputs.info(&output).as_ref().and_then(mode_pixels);
         self.wallpapers.push(Wallpaper {
             target,
             layer,
+            viewport,
             output,
             size: (0, 0),
-            scale,
+            pixels,
+            destination: (0, 0),
             buffer: (0, 0),
             awaiting_frame: false,
         });
     }
 
-    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlOutput) {}
+    fn update_output(&mut self, _: &Connection, qh: &QueueHandle<Self>, output: WlOutput) {
+        let pixels = self.outputs.info(&output).as_ref().and_then(mode_pixels);
+        let Some(wallpaper) = self
+            .wallpapers
+            .iter_mut()
+            .find(|wallpaper| wallpaper.output == output)
+        else {
+            return;
+        };
+        wallpaper.pixels = pixels;
+        if wallpaper.stale() {
+            wallpaper.draw(&mut self.gpu, qh);
+        }
+    }
 
     fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, output: WlOutput) {
         self.wallpapers
@@ -257,15 +315,10 @@ impl CompositorHandler for App {
     fn scale_factor_changed(
         &mut self,
         _: &Connection,
-        qh: &QueueHandle<Self>,
-        surface: &WlSurface,
-        scale: i32,
+        _: &QueueHandle<Self>,
+        _: &WlSurface,
+        _: i32,
     ) {
-        let Some(wallpaper) = wallpaper_of(&mut self.wallpapers, surface) else {
-            return;
-        };
-        wallpaper.scale = scale;
-        wallpaper.draw(&mut self.gpu, qh);
     }
 
     fn transform_changed(
@@ -282,7 +335,7 @@ impl CompositorHandler for App {
             return;
         };
         wallpaper.awaiting_frame = false;
-        if wallpaper.buffer != wallpaper.buffer_size() {
+        if wallpaper.stale() {
             wallpaper.draw(&mut self.gpu, qh);
         }
     }
@@ -312,6 +365,12 @@ impl ProvidesRegistryState for App {
     }
 
     registry_handlers![OutputState];
+}
+
+struct NoEvents;
+
+impl<I: Proxy> Dispatch2<I, App> for NoEvents {
+    fn event(&self, _: &mut App, _: &I, _: I::Event, _: &Connection, _: &QueueHandle<App>) {}
 }
 
 delegate_registry!(App);

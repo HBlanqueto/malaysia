@@ -9,9 +9,9 @@ use smithay::backend::drm::exporter::gbm::{GbmFramebufferExporter, NodeFilter};
 use smithay::backend::drm::{DrmDevice, DrmDeviceFd, DrmEvent};
 use smithay::backend::egl::{EGLContext, EGLDisplay};
 use smithay::backend::libinput::{LibinputInputBackend, LibinputSessionInterface};
-use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::solid::{SolidColorBuffer, SolidColorRenderElement};
 use smithay::backend::renderer::element::surface::render_elements_from_surface_tree;
+use smithay::backend::renderer::element::{Kind, RenderElementStates};
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::session::libseat::LibSeatSession;
 use smithay::backend::session::{Event as SessionEvent, Session};
@@ -244,22 +244,18 @@ impl Drm {
         row: Row,
         output: &Output,
         frame: &mut Vec<Element>,
-    ) -> Result<bool, Box<dyn Error>> {
+    ) -> Result<(bool, RenderElementStates), Box<dyn Error>> {
         elements(&mut self.renderer, &self.effects, row, output, frame);
-        let is_empty = self
-            .compositor
-            .render_frame(
-                &mut self.renderer,
-                frame,
-                ctdesign::DESKTOP_BACKGROUND.premultiplied(),
-                FrameFlags::DEFAULT,
-            )?
-            .is_empty;
-        if is_empty {
-            return Ok(false);
+        let result = self.compositor.render_frame(
+            &mut self.renderer,
+            frame,
+            ctdesign::DESKTOP_BACKGROUND.premultiplied(),
+            FrameFlags::DEFAULT,
+        )?;
+        if !result.is_empty {
+            self.compositor.queue_frame(())?;
         }
-        self.compositor.queue_frame(())?;
-        Ok(true)
+        Ok((!result.is_empty, result.states))
     }
 
     pub fn push_cursor(

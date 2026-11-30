@@ -1,6 +1,7 @@
 use std::error::Error;
 
 use smithay::backend::renderer::damage::OutputDamageTracker;
+use smithay::backend::renderer::element::RenderElementStates;
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::winit::{self, WinitEvent, WinitGraphicsBackend};
 use smithay::desktop::{Space, layer_map_for_output};
@@ -133,7 +134,7 @@ impl Winit {
         row: Row,
         output: &Output,
         frame: &mut Vec<Element>,
-    ) -> Result<bool, Box<dyn Error>> {
+    ) -> Result<(bool, RenderElementStates), Box<dyn Error>> {
         let (renderer, mut framebuffer) = self.backend.bind()?;
         elements(renderer, &self.effects, row, output, frame);
         let result = self.damage_tracker.render_output(
@@ -145,10 +146,10 @@ impl Winit {
         )?;
         drop(framebuffer);
         let Some(damage) = result.damage else {
-            return Ok(false);
+            return Ok((false, result.states));
         };
         self.backend.submit(Some(damage))?;
         self.age = self.backend.buffer_age().unwrap_or(0);
-        Ok(true)
+        Ok((true, result.states))
     }
 }

@@ -106,7 +106,7 @@ scale of 5/3):
 | 43 | wlr-layer-shell, with its Background layer drawn | `swaybg` shows its image under every Desktop, sliding with each one, behind the windows spread in Expansion, inside every Desktop thumbnail and the new Desktop's preview by "+", and blurred under the strip | done |
 | 44 | `linux-dmabuf`, with default feedback on the renderer's render node | with a hardware GPU, `eglgears_wayland` and `vkcube` draw on it, next to `foot` on shared memory; with a software or virtual GPU the global is not offered, and a buffer that fails to import is refused | done |
 | 45 | `malaysia-wallpaper`: `smithay-client-toolkit`, `wgpu` on Vulkan only and `libheif-rs` | the primary picture of a HEIC (a macOS wallpaper) fills one Background surface per display, sharp at scale 2, on RADV through `linux-dmabuf` or on lavapipe through shared memory | done |
-| 46 | Video wallpapers with `ferricast-player` and VA-API | an MP4, MOV, MKV or WebM loops behind the Desktops, its NV12 frames turned to colour on the GPU with the stream's matrix and range, paced by its clock and the frame callbacks: H.264 at 1080p30 costs 6 to 7 % of a core on the GPU against 47 % in software, and nothing while hidden | done |
+| 46 | Video wallpapers with `ferricast-player` and VA-API | an MP4, MOV, MKV or WebM loops behind the Desktops, its NV12 frames turned to colour on the GPU with the stream's matrix and range, paced by its clock and the frame callbacks: H.264 at 1080p30 costs 6 to 7 % of a core on the GPU against 47 % in software, and one frame a second while hidden | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -260,7 +260,13 @@ screenshots to `dir`). What only real hardware can prove is marked here as
 
 - `malaysia-wallpaper` takes its picture as an argument: there is no
   wallpaper store or Settings yet, and the same picture fills every display
-  and Desktop. A dynamic HEIC shows only its primary picture, and a Display
+  and Desktop. To change it, start a second `malaysia-wallpaper` and end the
+  first once the new picture shows; nothing does this yet. A 6400x3552 HEIC
+  stays whole in video memory (91 MB) and has no mipmaps, so a video may
+  shimmer in a thumbnail. Its buffer is the display's mode, which at some
+  fractional scales leaves one column of the background at the edge, and a
+  wallpaper whose draw fails twice stays away until its display changes.
+  Each loop of a video opens its decoder again. A dynamic HEIC shows only its primary picture, and a Display
   P3 one is shown as sRGB. A video with no matrix is taken as BT.709. Only
   H.264 decodes on the GPU, and ferricast reads each frame back to the CPU
   and allocates it before it is uploaded again. A lost GPU device ends the
@@ -642,9 +648,13 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   grown blurs the wallpaper under it (the mean Laplacian of the strip is 0.06
   of the wallpaper below it with the still and 0.41 with the video, 0.95
   before the strip grows), the thumbnails show it and the blur follows the
-  video. Not checked: directly on DRM, a fractional scale (at 5/3 the buffer
-  is twice the size and the compositor shrinks it), more than one display
-  and the NixOS machine.
+  video. Counted in the client's protocol log, nested on RADV: 60 frame
+  callbacks a second while the video shows, 1 under a full-screen window and
+  60 again after it, none under a second wallpaper, and no black frame in
+  six captures while the second one takes over. From start to first frame
+  the HEIC takes about 260 ms (190 to decode, 70 on the GPU). Not checked:
+  directly on DRM, a fractional scale, a decode error in the middle of a
+  video, more than one display and the NixOS machine.
 
 - `linux-dmabuf` (step 44): nested inside a headless sway on the laptop's
   AMD GPU (radeonsi and RADV), the global on renderD128, `vkcube --wsi

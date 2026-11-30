@@ -34,7 +34,7 @@ use crate::drm::Drm;
 use crate::effects::{
     Backdrop, Badge, Clipped, Effects, Lines, Name, Placement, Shadow, Title, round_edges,
 };
-use crate::wallpaper::wallpapers;
+use crate::wallpaper::{send_wallpaper_frames, update_wallpaper_scanout, wallpapers};
 use crate::winit::Winit;
 use crate::workspaces::desktops::{MAX_DESKTOPS, Slide, desktop_x, gap, gap_x, stride};
 use crate::workspaces::expansion::strip::{Hit, add_centre, close_centre, pill, split_shares};
@@ -191,7 +191,10 @@ pub fn elements(
             if x.abs() >= width {
                 continue;
             }
-            let Some(geometry) = desktop.element_geometry(window) else {
+            let Some(geometry) = desktop
+                .element_geometry(window)
+                .filter(|geometry| !geometry.size.is_empty())
+            else {
                 continue;
             };
             let main = index == current && desktop.elements().next_back() == Some(window);
@@ -516,6 +519,10 @@ impl State {
             }
             Backend::Winit(winit) => winit.render(row, &self.output, &mut self.frame_elements),
         }
+        .map(|(rendered, states)| {
+            update_wallpaper_scanout(&layers, &self.output, &states);
+            rendered
+        })
         .unwrap_or_else(|error| {
             tracing::warn!(%error, "render failed");
             self.needs_redraw = true;
@@ -559,9 +566,7 @@ impl State {
         {
             window.send_frame(&self.output, time, Some(Duration::ZERO), primary_output);
         }
-        for layer in layer_map_for_output(&self.output).layers() {
-            layer.send_frame(&self.output, time, Some(Duration::ZERO), primary_output);
-        }
+        send_wallpaper_frames(&self.output, time);
         if let (Backend::Drm(_), CursorImageStatus::Surface(surface)) =
             (&self.backend, &self.cursor_status)
         {

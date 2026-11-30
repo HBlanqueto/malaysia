@@ -164,8 +164,11 @@ software or virtual GPU they draw on the CPU.
 draws with `wgpu` on Vulkan only, one wlr-layer-shell Background surface per
 display, the picture filling it. It shows a HEIC still through libheif, or loops an MP4, MOV, MKV or WebM video through
 [ferricast](https://github.com/SergioRibera/ferricast), H.264 decoded on the
-GPU with VA-API. A video follows the compositor's frame callbacks, so it
-stops while its Desktop is hidden or covered.
+GPU with VA-API; other codecs decode on the CPU. A video follows the
+compositor's frame callbacks: covered by a full-screen window it drops to
+one frame a second. Its buffer has the display's own pixels at any scale,
+and a frame that fails to decode restarts the loop. To change the
+wallpaper, start a second one and end the first.
 
 ```sh
 nix develop -c ./dev.sh demo ~/Pictures/wallpaper.heic
