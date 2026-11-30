@@ -43,8 +43,8 @@ Background layer is the wallpaper: it slides with every Desktop, stays behind
 Expansion's spread windows, shows in the thumbnails and blurs under the
 strip. The row of workspaces of the proposal is
 built; what is left of it is in «Known gaps». The proposal is in
-[crates/malaysia-compositor/src/workspaces/README.md](crates/malaysia-compositor/src/workspaces/README.md). `linux-dmabuf` waited for a real GPU, which the
-development laptop now has. Nested, the compositor has run on that laptop's GPU; directly
+[crates/malaysia-compositor/src/workspaces/README.md](crates/malaysia-compositor/src/workspaces/README.md). With a hardware GPU, clients draw on it through
+`linux-dmabuf`. Nested, the compositor has run on the development laptop's GPU; directly
 on a real display it has not run yet.
 
 The display after step 11 (on a NixOS machine whose display reports a
@@ -102,6 +102,7 @@ scale of 5/3):
 | 41 | `ctappearance`, BarrierKit's appearance store, read by `config.rs` | `color_scheme` and `reduced_motion` in `~/.config/malaysia/appearance.domain` set the frame's scheme and Reduce Motion, in place of two temporary environment variables | done |
 | 42 | The store followed live, with `ctappearance`'s watch on the event loop | saving `appearance.domain` changes the frame's scheme, the accent of Expansion's rings and Reduce Motion at once, with no restart | done |
 | 43 | wlr-layer-shell, with its Background layer drawn | `swaybg` shows its image under every Desktop, sliding with each one, behind the windows spread in Expansion, inside every Desktop thumbnail and blurred under the strip | done |
+| 44 | `linux-dmabuf`, with default feedback on the renderer's render node | with a hardware GPU, `eglgears_wayland` and `vkcube` draw on it, next to `foot` on shared memory; with a software or virtual GPU the global is not offered, and a buffer that fails to import is refused | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -121,20 +122,15 @@ take the macOS window model first, so these come before the rest:
 
 Then:
 
-1. `linux-dmabuf`: until then every client draws with software rendering, so a
-   real machine looks slower than it is. It is written and kept out of the
-   branch: it only turns on with a hardware render node, and the test machines
-   have none. The development laptop has one since 2026-11-25, so it can be
-   checked there. The steps below go ahead meanwhile.
-2. The other layers of layer shell (Bottom, Top and Overlay), with their
+1. The other layers of layer shell (Bottom, Top and Overlay), with their
    exclusive zones and keyboard focus, which the shell needs; step 43 drew
    only the Background layer.
-3. `bk` returns, with its first two components: the lock screen and the
+2. `bk` returns, with its first two components: the lock screen and the
    screen capture portal.
-4. Hotplug and several displays.
-5. What a laptop needs: display power and idle, touchpad settings such as
+3. Hotplug and several displays.
+4. What a laptop needs: display power and idle, touchpad settings such as
    tap-to-click.
-6. The rest of window management, the shell and the apps.
+5. The rest of window management, the shell and the apps.
 
 Proposed on 2026-11-26 and built: full screen as a Space of its own and
 Split View (steps A, B, G, J and K of the same file).
@@ -318,7 +314,7 @@ screenshots to `dir`). What only real hardware can prove is marked here as
 - A client without `wp_fractional_scale_v1` (GTK 3) draws at the next whole
   scale and is scaled down: the right size, a little soft.
 - Above scale 1 a client that draws with `wl_shm` fills up to four times the
-  pixels on the CPU, until `linux-dmabuf`.
+  pixels on the CPU; a GPU client through `linux-dmabuf` does not.
 - A client is not told which display its cursor is on, so some toolkits draw
   the cursor at scale 1 and it looks soft above it. foot and GTK are right.
 - The fallback cursor is a white square: it shows where no client sets its
@@ -621,6 +617,12 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   scale, so it loses a few pixels of height the first time its state changes.
 
 ## Not verified
+
+- `linux-dmabuf` (step 44): nested inside a headless sway on the laptop's
+  AMD GPU (radeonsi and RADV), the global on renderD128, `vkcube --wsi
+  wayland` creating its buffers with `create_immed` and `eglgears_wayland`
+  drawing next to `foot`. Not checked: directly on DRM, the skip on a
+  software or virtual GPU (only built), and a buffer that fails to import.
 
 - wlr-layer-shell (step 43): nested at scale 1 inside a headless sway, with
   `swaybg` showing a 1600x1000 image and `foot`: a Desktop, Expansion with

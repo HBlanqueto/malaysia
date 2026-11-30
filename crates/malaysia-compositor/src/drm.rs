@@ -44,6 +44,10 @@ pub struct Drm {
 }
 
 impl Drm {
+    pub fn renderer(&mut self) -> &mut GlesRenderer {
+        &mut self.renderer
+    }
+
     pub fn init(
         path: Option<PathBuf>,
         display_handle: &DisplayHandle,

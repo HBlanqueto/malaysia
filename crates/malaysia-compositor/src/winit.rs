@@ -120,6 +120,10 @@ impl Winit {
         ))
     }
 
+    pub fn renderer(&mut self) -> &mut GlesRenderer {
+        self.backend.renderer()
+    }
+
     pub fn request_redraw(&self) {
         self.backend.window().request_redraw();
     }

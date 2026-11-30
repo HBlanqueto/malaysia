@@ -24,6 +24,7 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::render_elements;
 use smithay::utils::{Logical, Point, Rectangle, Size};
 use smithay::wayland::compositor::{CompositorClientState, CompositorState, SurfaceData};
+use smithay::wayland::dmabuf::DmabufState;
 use smithay::wayland::selection::data_device::DataDeviceState;
 use smithay::wayland::shell::wlr_layer::{Layer, WlrLayerShellState};
 use smithay::wayland::shell::xdg::XdgShellState;
@@ -414,6 +415,15 @@ pub enum Backend {
     Winit(Box<Winit>),
 }
 
+impl Backend {
+    pub fn renderer(&mut self) -> &mut GlesRenderer {
+        match self {
+            Backend::Drm(drm) => drm.renderer(),
+            Backend::Winit(winit) => winit.renderer(),
+        }
+    }
+}
+
 pub struct State {
     pub display_handle: DisplayHandle,
     pub loop_handle: LoopHandle<'static, State>,
@@ -433,6 +443,7 @@ pub struct State {
     pub xdg_shell_state: XdgShellState,
     pub layer_shell_state: WlrLayerShellState,
     pub shm_state: ShmState,
+    pub dmabuf_state: DmabufState,
     pub seat_state: SeatState<State>,
     pub data_device_state: DataDeviceState,
     pub seat: Seat<State>,

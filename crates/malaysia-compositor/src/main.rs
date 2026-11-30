@@ -20,6 +20,8 @@ use std::time::Instant;
 
 use limitless::server::expansion::limitless_expansion_v1::limitless_expansion_v1::LimitlessExpansionV1;
 use limitless::server::style::limitless_window_style_v1::limitless_window_style_v1::LimitlessWindowStyleV1;
+use smithay::backend::egl::EGLDevice;
+use smithay::backend::renderer::ImportDma;
 use smithay::desktop::{PopupManager, Space};
 use smithay::input::pointer::CursorImageStatus;
 use smithay::input::{SeatState, keyboard::XkbConfig};
@@ -28,6 +30,7 @@ use smithay::reexports::calloop::{EventLoop, Interest, Mode, PostAction, generic
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::WmCapabilities;
 use smithay::reexports::wayland_server::Display;
 use smithay::wayland::compositor::CompositorState;
+use smithay::wayland::dmabuf::{DmabufFeedback, DmabufFeedbackBuilder, DmabufState};
 use smithay::wayland::fractional_scale::FractionalScaleManagerState;
 use smithay::wayland::selection::data_device::DataDeviceState;
 use smithay::wayland::shell::wlr_layer::WlrLayerShellState;
@@ -44,6 +47,23 @@ use crate::state::{Backend, ClientState, State};
 use crate::window_style::WindowStyle;
 use crate::winit::Winit;
 use crate::workspaces::expansion::Expansion;
+
+fn dmabuf_feedback(backend: &mut Backend) -> Result<DmabufFeedback, String> {
+    let renderer = backend.renderer();
+    let device = EGLDevice::device_for_display(renderer.egl_context().display())
+        .map_err(|error| error.to_string())?;
+    if device.is_software() {
+        return Err("the EGL device is software".into());
+    }
+    let node = device
+        .try_get_render_node()
+        .map_err(|error| error.to_string())?
+        .ok_or("the EGL device has no render node")?;
+    DmabufFeedbackBuilder::new(node.dev_id(), renderer.dmabuf_formats())
+        .build()
+        .map_err(|error| error.to_string())
+        .inspect(|_| tracing::info!(%node, "dmabuf global on the render node"))
+}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let filter = std::env::var("RUST_LOG")
@@ -67,7 +87,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let display = Display::<State>::new()?;
     let display_handle = display.handle();
     let loop_handle = event_loop.handle();
-    let (backend, output) = if device.is_none() && nested {
+    let (mut backend, output) = if device.is_none() && nested {
         tracing::info!("winit backend");
         let (winit, output) = Winit::init(&display_handle, &loop_handle, event_loop.get_signal())?;
         (Backend::Winit(Box::new(winit)), output)
@@ -116,6 +136,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ExpansionToggle,
     );
 
+    let mut dmabuf_state = DmabufState::new();
+    match dmabuf_feedback(&mut backend) {
+        Ok(feedback) => {
+            dmabuf_state.create_global_with_default_feedback::<State>(&display_handle, &feedback);
+        }
+        Err(reason) => tracing::info!(reason, "no dmabuf global, wl_shm only"),
+    }
+
     let mut state = State {
         compositor_state: CompositorState::new::<State>(&display_handle),
         xdg_shell_state: XdgShellState::new_with_capabilities::<State>(
@@ -124,6 +152,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ),
         layer_shell_state: WlrLayerShellState::new::<State>(&display_handle),
         shm_state: ShmState::new::<State>(&display_handle, []),
+        dmabuf_state,
         data_device_state: DataDeviceState::new::<State>(&display_handle),
         seat_state,
         seat,
