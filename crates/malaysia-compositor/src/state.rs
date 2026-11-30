@@ -2,13 +2,16 @@ use std::iter;
 use std::time::{Duration, Instant};
 
 use smithay::backend::input::InputTime;
+use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::solid::SolidColorRenderElement;
-use smithay::backend::renderer::element::surface::WaylandSurfaceRenderElement;
+use smithay::backend::renderer::element::surface::{
+    WaylandSurfaceRenderElement, render_elements_from_surface_tree,
+};
 use smithay::backend::renderer::element::texture::TextureRenderElement;
 use smithay::backend::renderer::element::utils::CropRenderElement;
 use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
 use smithay::desktop::utils::send_frames_surface_tree;
-use smithay::desktop::{PopupManager, Space, Window};
+use smithay::desktop::{LayerMap, PopupManager, Space, Window, layer_map_for_output};
 use smithay::input::keyboard::Keycode;
 use smithay::input::pointer::CursorImageStatus;
 use smithay::input::{Seat, SeatState};
@@ -17,10 +20,12 @@ use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::{LoopHandle, LoopSignal};
 use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::backend::ClientData;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::render_elements;
 use smithay::utils::{Logical, Point, Rectangle, Size};
-use smithay::wayland::compositor::{CompositorClientState, CompositorState};
+use smithay::wayland::compositor::{CompositorClientState, CompositorState, SurfaceData};
 use smithay::wayland::selection::data_device::DataDeviceState;
+use smithay::wayland::shell::wlr_layer::{Layer, WlrLayerShellState};
 use smithay::wayland::shell::xdg::XdgShellState;
 use smithay::wayland::shm::ShmState;
 
@@ -57,6 +62,7 @@ pub struct Row<'a> {
     pub growth: Option<&'a Growth>,
     pub expansion: &'a Expansion,
     pub pointer: Point<f64, Logical>,
+    pub layers: &'a LayerMap,
 }
 
 pub fn elements(
@@ -73,6 +79,7 @@ pub fn elements(
         growth,
         expansion,
         pointer,
+        layers,
     } = row;
     let position = slide.map_or(current as f64, |slide| slide.position);
     let carried = slide.and_then(|slide| slide.carried.as_ref());
@@ -81,6 +88,10 @@ pub fn elements(
     let width = output.current_mode().map_or(0, |mode| mode.size.w);
     let height = output.current_mode().map_or(0, |mode| mode.size.h);
     let stride = stride(width, scale);
+    let strip_x_of = |index: usize| {
+        let slot = index + usize::from(vacated.is_some_and(|vacated| index >= vacated));
+        desktop_x(slot, position, stride)
+    };
     let output_geometry = desktops[current].output_geometry(output);
     let lifted = output_geometry
         .and_then(|geometry| expansion.lifted(desktops, geometry.size.to_f64(), pointer));
@@ -144,8 +155,7 @@ pub fn elements(
         if desktop.outputs().next().is_none() {
             continue;
         }
-        let slot = index + usize::from(vacated.is_some_and(|vacated| index >= vacated));
-        let strip_x = desktop_x(slot, position, stride);
+        let strip_x = strip_x_of(index);
         if !no_windows_shown
             && expansion.app.is_none()
             && expansion.open
@@ -229,6 +239,25 @@ pub fn elements(
             effects.push_backdrop(index, area, true, frame);
         }
     }
+    for (index, desktop) in desktops.iter().enumerate() {
+        let strip_x = strip_x_of(index);
+        if strip_x.abs() >= width
+            || desktop.outputs().next().is_none()
+            || full_screen_window(desktop).is_some()
+        {
+            continue;
+        }
+        for (surface, geometry) in wallpapers(layers) {
+            frame.extend(render_elements_from_surface_tree::<_, Element>(
+                renderer,
+                surface,
+                geometry.loc.to_physical_precise_round(scale) + Point::from((strip_x, 0)),
+                scale,
+                1.0,
+                Kind::Unspecified,
+            ));
+        }
+    }
     if let Some(vacated) = vacated
         && expansion.progress <= 0.0
     {
@@ -244,6 +273,13 @@ pub fn elements(
             frame,
         );
     }
+}
+
+fn wallpapers(layers: &LayerMap) -> impl Iterator<Item = (&WlSurface, Rectangle<i32, Logical>)> {
+    layers
+        .layers_on(Layer::Background)
+        .rev()
+        .filter_map(|layer| Some((layer.wl_surface(), layers.layer_geometry(layer)?)))
 }
 
 fn split_name<'a>(left: &'a Window, right: &'a Window) -> Name<'a> {
@@ -342,18 +378,24 @@ fn push_strip(
             let Some(clip) = shown.intersection(bar) else {
                 continue;
             };
-            for window in desktop.elements().rev() {
-                if let Some(geometry) = desktop.element_geometry(window) {
-                    let placement = Placement {
-                        geometry,
-                        desktop_offset: whole.loc,
-                        expansion: factor,
-                        ringed: false,
-                        title: None,
-                        square: false,
-                    };
-                    effects.push_thumbnail(renderer, window, placement, clip, scale, frame);
-                }
+            let windows = desktop.elements().rev().filter_map(|window| {
+                let geometry = desktop.element_geometry(window)?;
+                Some((
+                    window.toplevel().unwrap().wl_surface(),
+                    Rectangle::new(geometry.loc - window.geometry().loc, geometry.size),
+                ))
+            });
+            let wallpapers = wallpapers(row.layers).filter(|_| is_desktop(index));
+            for (surface, geometry) in windows.chain(wallpapers) {
+                let placement = Placement {
+                    geometry,
+                    desktop_offset: whole.loc,
+                    expansion: factor,
+                    ringed: false,
+                    title: None,
+                    square: false,
+                };
+                effects.push_thumbnail(renderer, surface, placement, clip, scale, frame);
             }
             effects.push_backdrop(index, clip, !is_desktop(index), frame);
         }
@@ -389,6 +431,7 @@ pub struct State {
     pub popups: PopupManager,
     pub compositor_state: CompositorState,
     pub xdg_shell_state: XdgShellState,
+    pub layer_shell_state: WlrLayerShellState,
     pub shm_state: ShmState,
     pub seat_state: SeatState<State>,
     pub data_device_state: DataDeviceState,
@@ -430,6 +473,7 @@ impl State {
         self.advance_expansion(now);
         self.frame_pending = true;
         let pointer = self.seat.get_pointer().unwrap().current_location();
+        let layers = layer_map_for_output(&self.output);
         let row = Row {
             desktops: &self.desktops,
             current: self.current_desktop,
@@ -437,6 +481,7 @@ impl State {
             growth: self.growth.as_ref(),
             expansion: &self.expansion,
             pointer,
+            layers: &layers,
         };
         let rendered = match &mut self.backend {
             Backend::Drm(drm) => {
@@ -455,6 +500,7 @@ impl State {
             self.needs_redraw = true;
             false
         });
+        drop(layers);
         self.frame_elements.clear();
         if !rendered {
             self.finish_frame_after_one_refresh();
@@ -483,22 +529,28 @@ impl State {
     pub fn frame_done(&mut self) {
         self.frame_pending = false;
         let time = self.start_time.elapsed();
+        let primary_output = |_: &WlSurface, _: &SurfaceData| Some(self.output.clone());
         for window in self
             .desktops
             .iter()
             .filter(|desktop| desktop.outputs().next().is_some())
             .flat_map(Space::elements)
         {
-            window.send_frame(&self.output, time, Some(Duration::ZERO), |_, _| {
-                Some(self.output.clone())
-            });
+            window.send_frame(&self.output, time, Some(Duration::ZERO), primary_output);
+        }
+        for layer in layer_map_for_output(&self.output).layers() {
+            layer.send_frame(&self.output, time, Some(Duration::ZERO), primary_output);
         }
         if let (Backend::Drm(_), CursorImageStatus::Surface(surface)) =
             (&self.backend, &self.cursor_status)
         {
-            send_frames_surface_tree(surface, &self.output, time, Some(Duration::ZERO), |_, _| {
-                Some(self.output.clone())
-            });
+            send_frames_surface_tree(
+                surface,
+                &self.output,
+                time,
+                Some(Duration::ZERO),
+                primary_output,
+            );
         }
     }
 }

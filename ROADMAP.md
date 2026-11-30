@@ -5,7 +5,7 @@ or one Smithay feature and one result that can be seen. A step is done when it
 passes `cargo fmt`, `cargo clippy -D warnings` and its run check, and is pushed
 to `the-culling-branch`.
 
-Last update: 2026-11-27.
+Last update: 2026-11-30.
 
 ## Where we are
 
@@ -38,7 +38,10 @@ goes before the full-screen Spaces, thumbnails are reordered and take a
 dropped window into a Split View, Space enlarges a window, Ctrl+Down shows
 the windows of one app, and an empty Desktop says so, and a held window
 shrinks toward the strip and previews the Split View it would make, and a
-released window flies to where it lands. The row of workspaces of the proposal is
+released window flies to where it lands. A client on wlr-layer-shell's
+Background layer is the wallpaper: it slides with every Desktop, stays behind
+Expansion's spread windows, shows in the thumbnails and blurs under the
+strip. The row of workspaces of the proposal is
 built; what is left of it is in «Known gaps». The proposal is in
 [crates/malaysia-compositor/src/workspaces/README.md](crates/malaysia-compositor/src/workspaces/README.md). `linux-dmabuf` waited for a real GPU, which the
 development laptop now has. Nested, the compositor has run on that laptop's GPU; directly
@@ -98,6 +101,7 @@ scale of 5/3):
 | 40 | Expansion's drop as measured | a released window flies on its own spring back to its slot, to its miniature in the thumbnail of the Desktop it was dropped on, or into the placeholder of a full-screen Space, and changes Desktop when it lands; the strip enters 21 ms after the windows; the joined name fades out when the held window leaves a full-screen thumbnail; the placeholder is macOS's gradient; no ring while Expansion opens | done |
 | 41 | `ctappearance`, BarrierKit's appearance store, read by `config.rs` | `color_scheme` and `reduced_motion` in `~/.config/malaysia/appearance.domain` set the frame's scheme and Reduce Motion, in place of two temporary environment variables | done |
 | 42 | The store followed live, with `ctappearance`'s watch on the event loop | saving `appearance.domain` changes the frame's scheme, the accent of Expansion's rings and Reduce Motion at once, with no restart | done |
+| 43 | wlr-layer-shell, with its Background layer drawn | `swaybg` shows its image under every Desktop, sliding with each one, behind the windows spread in Expansion, inside every Desktop thumbnail and blurred under the strip | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -122,7 +126,9 @@ Then:
    branch: it only turns on with a hardware render node, and the test machines
    have none. The development laptop has one since 2026-11-25, so it can be
    checked there. The steps below go ahead meanwhile.
-2. Layer shell, which the shell needs to place its surfaces.
+2. The other layers of layer shell (Bottom, Top and Overlay), with their
+   exclusive zones and keyboard focus, which the shell needs; step 43 drew
+   only the Background layer.
 3. `bk` returns, with its first two components: the lock screen and the
    screen capture portal.
 4. Hotplug and several displays.
@@ -245,6 +251,14 @@ screenshots to `dir`). What only real hardware can prove is marked here as
 **not verified on hardware** until someone runs it.
 
 ## Known gaps
+
+- Layer shell serves only the Background layer: a Bottom, Top or Overlay
+  surface is closed as soon as it is created. One wallpaper serves every Desktop; a
+  wallpaper per Desktop needs `limitless_window_style_v1.set_desktop`
+  (version 5). Layer popups are not handled, and a layer surface is not
+  told the output's integer scale on its own. With the strip
+  grown, the wallpaper drawn in the row and in a thumbnail shares one
+  element id, so both are damaged whole each frame, as windows already are.
 
 - Any client may open or close Expansion through `limitless_expansion_v1`;
   on macOS only the Dock opens Mission Control. Limiting it to the shell
@@ -607,6 +621,12 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   scale, so it loses a few pixels of height the first time its state changes.
 
 ## Not verified
+
+- wlr-layer-shell (step 43): nested at scale 1 inside a headless sway, with
+  `swaybg` showing a 1600x1000 image and `foot`: a Desktop, Expansion with
+  the strip grown (the wallpaper blurred under it and in the thumbnail),
+  two Desktops in the strip and a Ctrl+Right slide half way. Not checked:
+  directly on DRM, scale 5/3, and a wallpaper client that resizes.
 
 - The live store (step 42): nested at scale 1 with a store of its own,
   dark to light repaints the frame with no other event, `accent =

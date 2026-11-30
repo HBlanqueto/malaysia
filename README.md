@@ -10,7 +10,8 @@ display gets a scale chosen from its physical size and resolution, whole or
 fractional. It tells BarrierKit apps, through `limitless_window_style_v1`, that
 the compositor frames their windows, and it draws that frame on every window:
 the continuous corner of macOS, an outline outside, an inner line inside and
-the macOS shadow, stronger under the main window.
+the macOS shadow, stronger under the main window. A client on
+wlr-layer-shell's Background layer is the wallpaper of every Desktop.
 It runs in two ways:
 
 - **Directly on a display.** Started from a TTY by a normal user, it takes its

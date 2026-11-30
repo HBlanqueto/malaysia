@@ -1,7 +1,8 @@
 use smithay::backend::renderer::utils::on_commit_buffer_handler;
 use smithay::desktop::{
-    PopupKeyboardGrab, PopupKind, PopupPointerGrab, PopupUngrabStrategy, Space, Window,
-    find_popup_root_surface, get_popup_toplevel_coords,
+    LayerSurface, PopupKeyboardGrab, PopupKind, PopupPointerGrab, PopupUngrabStrategy, Space,
+    Window, WindowSurfaceType, find_popup_root_surface, get_popup_toplevel_coords,
+    layer_map_for_output,
 };
 use smithay::input::pointer::{ClickGrab, CursorImageStatus, Focus, GrabStartData};
 use smithay::input::{Seat, SeatHandler, SeatState};
@@ -22,6 +23,9 @@ use smithay::wayland::pointer_constraints::PointerConstraintsHandler;
 use smithay::wayland::selection::SelectionHandler;
 use smithay::wayland::selection::data_device::{
     DataDeviceHandler, DataDeviceState, WaylandDndGrabHandler, set_data_device_focus,
+};
+use smithay::wayland::shell::wlr_layer::{
+    Layer, LayerSurface as WlrLayerSurface, WlrLayerShellHandler, WlrLayerShellState,
 };
 use smithay::wayland::shell::xdg::{
     PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
@@ -68,6 +72,15 @@ impl CompositorHandler for State {
             && let Err(error) = popup.send_configure()
         {
             tracing::warn!(%error, "popup configure failed");
+        } else {
+            let mut layers = layer_map_for_output(&self.output);
+            if let Some(layer) = layers
+                .layer_for_surface(&root, WindowSurfaceType::TOPLEVEL)
+                .cloned()
+            {
+                layers.arrange();
+                layer.layer_surface().send_pending_configure();
+            }
         }
     }
 }
@@ -209,6 +222,40 @@ impl XdgShellHandler for State {
         });
         self.unconstrain_popup(&surface);
         surface.send_repositioned(token);
+    }
+}
+
+impl WlrLayerShellHandler for State {
+    fn shell_state(&mut self) -> &mut WlrLayerShellState {
+        &mut self.layer_shell_state
+    }
+
+    fn new_layer_surface(
+        &mut self,
+        surface: WlrLayerSurface,
+        _output: Option<WlOutput>,
+        layer: Layer,
+        namespace: String,
+    ) {
+        if layer != Layer::Background {
+            surface.send_close();
+            return;
+        }
+        let layer = LayerSurface::new(surface, namespace);
+        if let Err(error) = layer_map_for_output(&self.output).map_layer(&layer) {
+            tracing::warn!(%error, "layer map failed");
+        }
+    }
+
+    fn layer_destroyed(&mut self, surface: WlrLayerSurface) {
+        self.needs_redraw = true;
+        let mut layers = layer_map_for_output(&self.output);
+        if let Some(layer) = layers
+            .layer_for_surface(surface.wl_surface(), WindowSurfaceType::TOPLEVEL)
+            .cloned()
+        {
+            layers.unmap_layer(&layer);
+        }
     }
 }
 

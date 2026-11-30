@@ -30,6 +30,7 @@ use smithay::reexports::wayland_server::Display;
 use smithay::wayland::compositor::CompositorState;
 use smithay::wayland::fractional_scale::FractionalScaleManagerState;
 use smithay::wayland::selection::data_device::DataDeviceState;
+use smithay::wayland::shell::wlr_layer::WlrLayerShellState;
 use smithay::wayland::shell::xdg::XdgShellState;
 use smithay::wayland::shm::ShmState;
 use smithay::wayland::socket::ListeningSocketSource;
@@ -121,6 +122,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &display_handle,
             [WmCapabilities::Fullscreen],
         ),
+        layer_shell_state: WlrLayerShellState::new::<State>(&display_handle),
         shm_state: ShmState::new::<State>(&display_handle, []),
         data_device_state: DataDeviceState::new::<State>(&display_handle),
         seat_state,

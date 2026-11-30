@@ -3,12 +3,14 @@ use std::error::Error;
 use smithay::backend::renderer::damage::OutputDamageTracker;
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::winit::{self, WinitEvent, WinitGraphicsBackend};
-use smithay::desktop::Space;
+use smithay::desktop::{Space, layer_map_for_output};
 use smithay::input::keyboard::KeyboardSource;
 use smithay::output::{Mode, Output, PhysicalProperties, Scale, Subpixel};
 use smithay::reexports::calloop::{LoopHandle, LoopSignal};
 use smithay::reexports::wayland_server::DisplayHandle;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Physical, Size, Transform};
+use smithay::wayland::compositor::SurfaceData;
 use smithay::wayland::fractional_scale::with_fractional_scale;
 
 use crate::effects::Effects;
@@ -76,12 +78,19 @@ impl Winit {
                         Some(Scale::Fractional(scale_factor)),
                         None,
                     );
+                    let prefer_scale = |_: &WlSurface, states: &SurfaceData| {
+                        with_fractional_scale(states, |fractional| {
+                            fractional.set_preferred_scale(scale_factor)
+                        })
+                    };
+                    let mut layers = layer_map_for_output(&state.output);
+                    layers.arrange();
+                    for layer in layers.layers() {
+                        layer.with_surfaces(prefer_scale);
+                    }
+                    drop(layers);
                     for window in state.desktops.iter().flat_map(Space::elements) {
-                        window.with_surfaces(|_, states| {
-                            with_fractional_scale(states, |fractional| {
-                                fractional.set_preferred_scale(scale_factor)
-                            })
-                        });
+                        window.with_surfaces(prefer_scale);
                     }
                     state.rearrange_expansion();
                     state.needs_redraw = true;

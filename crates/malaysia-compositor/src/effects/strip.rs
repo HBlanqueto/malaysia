@@ -9,7 +9,7 @@ use smithay::backend::renderer::element::utils::CropRenderElement;
 use smithay::backend::renderer::element::{Id, Kind};
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::renderer::utils::CommitCounter;
-use smithay::desktop::Window;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{FrameExtents, Physical, Point, Rectangle};
 
 use super::label::{Name, centred};
@@ -112,7 +112,7 @@ impl Effects {
     pub fn push_thumbnail(
         &self,
         renderer: &mut GlesRenderer,
-        window: &Window,
+        surface: &WlSurface,
         placement: Placement,
         thumbnail: Rectangle<i32, Physical>,
         scale: f64,
@@ -124,9 +124,7 @@ impl Effects {
             expansion,
             ..
         } = placement;
-        let surface = window.toplevel().unwrap().wl_surface();
-        let location = (geometry.loc - window.geometry().loc).to_physical_precise_round(scale)
-            + desktop_offset;
+        let location = geometry.loc.to_physical_precise_round(scale) + desktop_offset;
         let shape = self.shape(thumbnail, 0.0);
         let tree = render_elements_from_surface_tree::<_, WaylandSurfaceRenderElement<_>>(
             renderer,
