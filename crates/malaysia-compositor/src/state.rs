@@ -22,7 +22,7 @@ use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::backend::ClientData;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::render_elements;
-use smithay::utils::{Logical, Point, Rectangle, Size};
+use smithay::utils::{Logical, Physical, Point, Rectangle, Size};
 use smithay::wayland::compositor::{CompositorClientState, CompositorState, SurfaceData};
 use smithay::wayland::dmabuf::DmabufState;
 use smithay::wayland::selection::data_device::DataDeviceState;
@@ -388,26 +388,42 @@ fn push_strip(
             });
             let wallpapers = wallpapers(row.layers).filter(|_| is_desktop(index));
             for (surface, geometry) in windows.chain(wallpapers) {
-                let placement = Placement {
-                    geometry,
-                    desktop_offset: whole.loc,
-                    expansion: factor,
-                    ringed: false,
-                    title: None,
-                    square: false,
-                };
+                let placement = miniature(geometry, whole.loc, factor);
                 effects.push_thumbnail(renderer, surface, placement, clip, scale, frame);
             }
             effects.push_backdrop(index, clip, !is_desktop(index), frame);
         }
     }
-    let preview = strip
-        .preview(output)
-        .and_then(|preview| on_screen(preview).intersection(bar));
     let add = (add_centre(strip.growth, output) + shift).to_physical(scale);
     let pill = (!strip.grown).then(|| on_screen(pill(row.current, count, output)));
-    effects.push_strip_marks(add, preview, pill, scale, frame);
+    effects.push_strip_marks(add, pill, scale, frame);
+    if let Some(preview) = strip.preview(output) {
+        let whole = on_screen(preview);
+        if let Some(clip) = whole.intersection(bar) {
+            let factor = preview.size.h / output.h;
+            for (surface, geometry) in wallpapers(row.layers) {
+                let placement = miniature(geometry, whole.loc, factor);
+                effects.push_thumbnail(renderer, surface, placement, clip, scale, frame);
+            }
+            effects.push_backdrop(MAX_DESKTOPS, clip, false, frame);
+        }
+    }
     effects.push_strip_bar(bar, row.expansion.open, scale, frame);
+}
+
+fn miniature(
+    geometry: Rectangle<i32, Logical>,
+    desktop_offset: Point<i32, Physical>,
+    expansion: f64,
+) -> Placement {
+    Placement {
+        geometry,
+        desktop_offset,
+        expansion,
+        ringed: false,
+        title: None,
+        square: false,
+    }
 }
 
 pub enum Backend {

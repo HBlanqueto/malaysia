@@ -229,16 +229,12 @@ impl Effects {
     pub fn push_strip_marks(
         &self,
         add: Point<f64, Physical>,
-        preview: Option<Rectangle<i32, Physical>>,
         pill: Option<Rectangle<i32, Physical>>,
         scale: f64,
         frame: &mut Vec<Element>,
     ) {
         for (id, bar) in self.strip.add.iter().zip(plus_bars(add, scale)) {
             frame.push(solid(id, bar, ctdesign::SPACES_ADD_COLOR));
-        }
-        if let Some(preview) = preview {
-            self.push_backdrop(MAX_DESKTOPS, preview, false, frame);
         }
         if let Some(pill) = pill {
             let lift = ctdesign::SPACES_LABEL_PILL_LIFT;

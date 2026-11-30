@@ -103,7 +103,7 @@ scale of 5/3):
 | 40 | Expansion's drop as measured | a released window flies on its own spring back to its slot, to its miniature in the thumbnail of the Desktop it was dropped on, or into the placeholder of a full-screen Space, and changes Desktop when it lands; the strip enters 21 ms after the windows; the joined name fades out when the held window leaves a full-screen thumbnail; the placeholder is macOS's gradient; no ring while Expansion opens | done |
 | 41 | `ctappearance`, BarrierKit's appearance store, read by `config.rs` | `color_scheme` and `reduced_motion` in `~/.config/malaysia/appearance.domain` set the frame's scheme and Reduce Motion, in place of two temporary environment variables | done |
 | 42 | The store followed live, with `ctappearance`'s watch on the event loop | saving `appearance.domain` changes the frame's scheme, the accent of Expansion's rings and Reduce Motion at once, with no restart | done |
-| 43 | wlr-layer-shell, with its Background layer drawn | `swaybg` shows its image under every Desktop, sliding with each one, behind the windows spread in Expansion, inside every Desktop thumbnail and blurred under the strip | done |
+| 43 | wlr-layer-shell, with its Background layer drawn | `swaybg` shows its image under every Desktop, sliding with each one, behind the windows spread in Expansion, inside every Desktop thumbnail and the new Desktop's preview by "+", and blurred under the strip | done |
 | 44 | `linux-dmabuf`, with default feedback on the renderer's render node | with a hardware GPU, `eglgears_wayland` and `vkcube` draw on it, next to `foot` on shared memory; with a software or virtual GPU the global is not offered, and a buffer that fails to import is refused | done |
 | 45 | `malaysia-wallpaper`: `smithay-client-toolkit`, `wgpu` on Vulkan only and `libheif-rs` | the primary picture of a HEIC (a macOS wallpaper) fills one Background surface per display, sharp at scale 2, on RADV through `linux-dmabuf` or on lavapipe through shared memory | done |
 | 46 | Video wallpapers with `ferricast-player` and VA-API | an MP4, MOV, MKV or WebM loops behind the Desktops, its NV12 frames turned to colour on the GPU with the stream's matrix and range, paced by its clock and the frame callbacks: H.264 at 1080p30 costs 6 to 7 % of a core on the GPU against 47 % in software, and nothing while hidden | done |
@@ -649,7 +649,8 @@ screenshots to `dir`). What only real hardware can prove is marked here as
 - wlr-layer-shell (step 43): nested at scale 1 inside a headless sway, with
   `swaybg` showing a 1600x1000 image and `foot`: a Desktop, Expansion with
   the strip grown (the wallpaper blurred under it and in the thumbnail),
-  two Desktops in the strip and a Ctrl+Right slide half way. Not checked:
+  two Desktops in the strip and a Ctrl+Right slide half way; the preview
+  by "+" with `malaysia-wallpaper`. Not checked:
   directly on DRM, scale 5/3, and a wallpaper client that resizes.
 
 - The live store (step 42): nested at scale 1 with a store of its own,
