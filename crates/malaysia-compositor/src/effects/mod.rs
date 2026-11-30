@@ -217,6 +217,13 @@ impl Effects {
             title,
             square,
         } = placement;
+        if geometry.size.w <= 0
+            || geometry.size.h <= 0
+            || !expansion.is_finite()
+            || expansion <= 0.0
+        {
+            return;
+        }
         let surface = window.toplevel().unwrap().wl_surface();
         let location = (geometry.loc - window.geometry().loc).to_physical_precise_round(scale)
             + desktop_offset;

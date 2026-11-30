@@ -9,6 +9,7 @@ use smithay::desktop::{Space, Window};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::wayland_server::Resource;
 use smithay::utils::{FrameExtents, IsAlive, Logical, Point, Rectangle, SERIAL_COUNTER, Size};
+use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use crate::effects::{app_id, with_text};
 use crate::spring::{Motion, advance_motion, sample_motion};
@@ -222,7 +223,12 @@ impl Expansion {
         };
         let side = ctdesign::EXPANSION_MARGIN_SIDE;
         let top = strip_height + ctdesign::EXPANSION_MARGIN_TOP;
-        (output - FrameExtents::new(side, side, top, ctdesign::EXPANSION_MARGIN_BOTTOM)).to_f64()
+        let area = (output - FrameExtents::new(side, side, top, ctdesign::EXPANSION_MARGIN_BOTTOM))
+            .to_f64();
+        Rectangle::new(
+            area.loc,
+            (area.size.w.max(1.0), area.size.h.max(1.0)).into(),
+        )
     }
 
     pub fn preview_moving(&self, window: &Window) -> bool {
@@ -352,10 +358,10 @@ impl Expansion {
         pointer: Point<f64, Logical>,
     ) -> Option<Lifted<'_>> {
         if let Some(dragged) = &self.dragged {
-            let frame = desktops[self.desktop].element_geometry(&dragged.window)?;
+            let (entry, frame) = holding(desktops, &dragged.window)?;
             return Some(Lifted {
                 window: &dragged.window,
-                entry: Some(self.desktop),
+                entry: Some(entry),
                 frame,
                 drawn: self.held_drawn(dragged, frame.size, pointer),
             });
@@ -1087,6 +1093,26 @@ impl State {
             }
         }
         self.needs_redraw = true;
+    }
+
+    pub fn forget_expansion_app(&mut self, toplevel: &ToplevelSurface) {
+        let Some(app) = self
+            .expansion
+            .app
+            .as_ref()
+            .filter(|app| app.toplevel() == Some(toplevel))
+        else {
+            return;
+        };
+        let sibling = self.desktops[self.current_desktop]
+            .elements()
+            .find(|window| *window != app && window.alive() && of_app(window, Some(app)))
+            .cloned();
+        if sibling.is_some() {
+            self.expansion.app = sibling;
+        } else if self.expansion.open {
+            self.close_expansion(None, InputTime::now());
+        }
     }
 }
 

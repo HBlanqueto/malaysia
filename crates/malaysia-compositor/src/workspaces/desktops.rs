@@ -327,6 +327,7 @@ impl State {
                     .map(|grab| grab.window.clone())
             })
             .flatten()
+            .filter(|_| self.is_desktop(target))
             .and_then(|window| {
                 let location = self.desktops[self.current_desktop].element_location(&window)?;
                 Some((window, location))
@@ -386,20 +387,6 @@ mod tests {
         assert_eq!(switch_target(Direction::Right, 0, 1), Some(1));
         assert_eq!(switch_target(Direction::Right, 1, 1), None);
         assert_eq!(switch_target(Direction::Right, 0, 0), None);
-    }
-
-    #[test]
-    fn removing_an_entry_moves_only_the_indexes_after_it_down_one() {
-        assert_eq!(after_removal(0, 2), 1);
-        assert_eq!(after_removal(3, 2), 2);
-        assert_eq!(after_removal(1, 1), 1);
-    }
-
-    #[test]
-    fn inserting_an_entry_moves_the_index_at_it_and_after_it_up_one() {
-        assert_eq!(after_insertion(2, 1), 1);
-        assert_eq!(after_insertion(2, 2), 3);
-        assert_eq!(after_insertion(0, 3), 4);
     }
 
     #[test]

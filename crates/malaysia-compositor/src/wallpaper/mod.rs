@@ -8,12 +8,14 @@ use smithay::desktop::utils::{
 };
 use smithay::desktop::{LayerMap, LayerSurface, WindowSurfaceType, layer_map_for_output};
 use smithay::output::Output;
+use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::{wl_output::WlOutput, wl_surface::WlSurface};
 use smithay::utils::{Logical, Rectangle};
 use smithay::wayland::shell::wlr_layer::{
     Layer, LayerSurface as WlrLayerSurface, WlrLayerShellHandler, WlrLayerShellState,
 };
 
+use crate::sibling;
 use crate::state::State;
 
 const HIDDEN_FRAME_INTERVAL: Duration = Duration::from_secs(1);
@@ -83,7 +85,10 @@ impl WlrLayerShellHandler for State {
         layer: Layer,
         namespace: String,
     ) {
-        if layer != Layer::Background {
+        let wallpaper = surface.wl_surface().client().is_some_and(|client| {
+            sibling::runs_sibling(&client, &self.display_handle, "malaysia-wallpaper")
+        });
+        if layer != Layer::Background || !wallpaper {
             surface.send_close();
             return;
         }

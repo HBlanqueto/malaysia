@@ -191,10 +191,7 @@ pub fn elements(
             if x.abs() >= width {
                 continue;
             }
-            let Some(geometry) = desktop
-                .element_geometry(window)
-                .filter(|geometry| !geometry.size.is_empty())
-            else {
+            let Some(geometry) = desktop.element_geometry(window) else {
                 continue;
             };
             let main = index == current && desktop.elements().next_back() == Some(window);

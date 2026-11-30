@@ -12,7 +12,7 @@ the compositor frames their windows, and it draws that frame on every window:
 the continuous corner of macOS, an outline outside, an inner line inside and
 the macOS shadow, stronger under the main window. A client on
 wlr-layer-shell's Background layer, `malaysia-wallpaper`, is the wallpaper of
-every Desktop.
+every Desktop; no other program may be the wallpaper.
 It runs in two ways:
 
 - **Directly on a display.** Started from a TTY by a normal user, it takes its
@@ -60,6 +60,9 @@ cargo build
 ```
 
 `nix build` builds it as a package.
+
+The development shell links with `mold` and builds dependencies without
+debug information: a rebuild after one changed file takes about 2 s.
 
 `crates/` holds one crate per program: `malaysia-compositor`,
 `malaysia-wallpaper` and, later, the shell with a folder per component.
@@ -210,7 +213,7 @@ them (App Exposé), and Ctrl+Down, Ctrl+Up or Escape ends it.
 
 `malaysia-expansion`, a second program of the package, opens Expansion or
 closes it, as Ctrl+Up does, through the private protocol
-`limitless_expansion_v1`; the package installs it with a desktop entry,
+`limitless_expansion_v1`, which answers no other program; the package installs it with a desktop entry,
 Expansion, and the icon above.
 Directly on a display, three fingers on a touchpad up open Expansion and
 down close it, and sideways slide to the next entry of the row, following

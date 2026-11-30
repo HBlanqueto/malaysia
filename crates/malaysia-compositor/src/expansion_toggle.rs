@@ -6,6 +6,7 @@ use limitless::server::expansion::limitless_expansion_v1::limitless_expansion_v1
     self, LimitlessExpansionV1,
 };
 
+use crate::sibling;
 use crate::state::State;
 
 pub const VERSION: u32 = 1;
@@ -16,11 +17,15 @@ impl GlobalDispatch2<LimitlessExpansionV1, State> for ExpansionToggle {
     fn bind(
         &self,
         _state: &mut State,
-        _handle: &DisplayHandle,
-        _client: &Client,
+        handle: &DisplayHandle,
+        client: &Client,
         resource: New<LimitlessExpansionV1>,
         data_init: &mut DataInit<'_, State>,
     ) {
+        if !sibling::runs_sibling(client, handle, "malaysia-expansion") {
+            data_init.post_error(resource, 0u32, "limitless_expansion_v1 is private");
+            return;
+        }
         data_init.init(resource, ExpansionToggle);
     }
 }

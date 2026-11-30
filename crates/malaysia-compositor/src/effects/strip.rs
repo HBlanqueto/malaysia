@@ -84,7 +84,7 @@ impl Effects {
                 (centre - Point::from((half, half))).to_i32_round(),
                 (size, size).into(),
             );
-            frame.push(Element::Badge(Badge::new(
+            let mut badge = Badge::new(
                 self.strip.close.clone(),
                 self.shape(bounds, half as f32),
                 color.premultiplied(),
@@ -92,7 +92,9 @@ impl Effects {
                 ctdesign::SPACES_CLOSE_CROSS_SIZE as f32 * scale as f32 * FRAC_1_SQRT_2,
                 ctdesign::SPACES_CLOSE_CROSS_STROKE * scale as f32,
                 self.badge.clone(),
-            )));
+            );
+            badge.commit = usize::from(pressed).into();
+            frame.push(Element::Badge(badge));
         }
         if let Some(thumbnail) = ring {
             let gap = pixels(f64::from(ctdesign::SPACES_RING_GAP), scale);

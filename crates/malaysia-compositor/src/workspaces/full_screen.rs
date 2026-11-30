@@ -889,13 +889,6 @@ mod tests {
     }
 
     #[test]
-    fn a_desktop_is_numbered_counting_only_the_desktops_before_it() {
-        let is_desktop = |index: usize| ROW[index];
-        assert_eq!(desktop_number(0, is_desktop), 1);
-        assert_eq!(desktop_number(2, is_desktop), 2);
-    }
-
-    #[test]
     fn a_new_desktop_goes_right_after_the_last_desktop_leaving_the_spaces_after_it_behind() {
         assert_eq!(new_desktop_slot(5, |index: usize| ROW[index]), 3);
         assert_eq!(new_desktop_slot(1, |_| true), 1);

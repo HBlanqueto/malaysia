@@ -6,6 +6,7 @@ mod handlers;
 mod input;
 mod placement;
 mod scale;
+mod sibling;
 mod spring;
 mod state;
 mod tiling;
@@ -16,7 +17,7 @@ mod winit;
 mod workspaces;
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::Instant;
 
 use limitless::server::expansion::limitless_expansion_v1::limitless_expansion_v1::LimitlessExpansionV1;
@@ -80,6 +81,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with(fmt::layer())
         .with(filter)
         .init();
+    LazyLock::force(&sibling::INSTALL_DIR);
     let device = std::env::args_os().nth(1).map(PathBuf::from);
     let nested = std::env::var_os("WAYLAND_DISPLAY").is_some();
 

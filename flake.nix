@@ -484,8 +484,10 @@
             packages = with pkgs; [
               clippy
               foot
+              mold
               rustfmt
             ];
+            RUSTFLAGS = "-C link-arg=-fuse-ld=mold";
             LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (
               with pkgs;
               [

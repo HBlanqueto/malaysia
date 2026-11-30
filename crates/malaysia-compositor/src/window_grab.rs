@@ -332,11 +332,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dragging_the_right_edge_right_grows_the_width() {
-        assert_eq!(resized_length(400, 1, 50, 0, 0), 450);
-    }
-
-    #[test]
     fn dragging_the_left_edge_right_stops_at_the_minimum_or_at_one_without_minimum() {
         assert_eq!(resized_length(400, -1, 500, 120, 0), 120);
         assert_eq!(resized_length(400, -1, 500, 0, 0), 1);

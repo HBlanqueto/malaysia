@@ -498,6 +498,10 @@ mod tests {
             Some(KeyAction::CloseExpansion)
         );
         assert_eq!(
+            key_action(&ctrl, down, 0, false),
+            Some(KeyAction::OpenAppExpose)
+        );
+        assert_eq!(
             key_action(&ctrl, down, 0, true),
             Some(KeyAction::CloseExpansion)
         );
@@ -567,23 +571,6 @@ mod tests {
             None
         );
         assert_eq!(key_action(&ctrl, space, 0, true), None);
-    }
-
-    #[test]
-    fn ctrl_down_opens_app_expose_only_while_expansion_is_closed() {
-        let ctrl = ModifiersState {
-            ctrl: true,
-            ..Default::default()
-        };
-        let down = Keysym::new(keysyms::KEY_Down);
-        assert_eq!(
-            key_action(&ctrl, down, 0, false),
-            Some(KeyAction::OpenAppExpose)
-        );
-        assert_eq!(
-            key_action(&ctrl, down, 0, true),
-            Some(KeyAction::CloseExpansion)
-        );
     }
 
     #[test]

@@ -272,8 +272,15 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   and allocates it before it is uploaded again. A lost GPU device ends the
   client, and nothing restarts it.
 
-- Layer shell serves only the Background layer: a Bottom, Top or Overlay
-  surface is closed as soon as it is created. One wallpaper serves every Desktop; a
+- Layer shell serves only the Background layer, and only to
+  `malaysia-wallpaper`: a Bottom, Top or Overlay surface, or one of another
+  program such as `swaybg` (step 43 was checked with it before this), is
+  closed as soon as it is created. `limitless_expansion_v1` answers only
+  `malaysia-expansion`. Both are told apart by the file behind
+  `/proc/<pid>/exe`, which must be the one installed beside the compositor;
+  as in KWin, this stops other programs and sandboxed ones, not code of the
+  same user that forks before running the real program, and a pid reused
+  in between passes. Both globals are still listed to every client. One wallpaper serves every Desktop; a
   wallpaper per Desktop needs `limitless_window_style_v1.set_desktop`
   (version 5). Layer popups are not handled, and a layer surface is not
   told the output's integer scale on its own. With the strip
@@ -641,6 +648,13 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   scale, so it loses a few pixels of height the first time its state changes.
 
 ## Not verified
+
+- The private globals (2026-11-30), nested: a copy of `malaysia-wallpaper`
+  and one of `malaysia-expansion` run from another folder are refused, the
+  installed ones work, and a window that opens full screen no longer ends
+  the compositor. Not checked: the NixOS machine with this change, App
+  Exposé after its first window closes, the close button's pressed colour
+  and a sandboxed client.
 
 - `malaysia-wallpaper` (steps 45 and 46): `SequoiaDynamic.heic` and a
   generated 1080p30 H.264 pan, against a headless sway on lavapipe and on

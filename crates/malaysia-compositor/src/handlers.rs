@@ -129,6 +129,7 @@ impl XdgShellHandler for State {
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
         self.needs_redraw = true;
         self.forget_full_screen(&surface);
+        self.forget_expansion_app(&surface);
         self.arrange_expansion();
         let keyboard = self.seat.get_keyboard().unwrap();
         if keyboard
