@@ -144,6 +144,12 @@ Split View (steps A, B, G, J and K of the same file).
 The decisions and the new dependencies are in the «Design» section of
 [README.md](README.md). None of it is built yet.
 
+Layout, decided on 2026-11-30: `crates/` holds one crate per program
+(`malaysia-compositor`, `malaysia-wallpaper`, later `malaysia-shell` with a
+folder per component), and inside the compositor each such area has a folder
+of its own (`src/wallpaper/`, `src/workspaces/`, `src/effects/`), not loose
+files.
+
 ## What macOS does (measured, 2026-11-25)
 
 Measured on macOS 27.2.1, one 2560×1440 display at 180 Hz, with the Dock

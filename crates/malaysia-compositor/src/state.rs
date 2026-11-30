@@ -26,7 +26,7 @@ use smithay::utils::{Logical, Physical, Point, Rectangle, Size};
 use smithay::wayland::compositor::{CompositorClientState, CompositorState, SurfaceData};
 use smithay::wayland::dmabuf::DmabufState;
 use smithay::wayland::selection::data_device::DataDeviceState;
-use smithay::wayland::shell::wlr_layer::{Layer, WlrLayerShellState};
+use smithay::wayland::shell::wlr_layer::WlrLayerShellState;
 use smithay::wayland::shell::xdg::XdgShellState;
 use smithay::wayland::shm::ShmState;
 
@@ -34,6 +34,7 @@ use crate::drm::Drm;
 use crate::effects::{
     Backdrop, Badge, Clipped, Effects, Lines, Name, Placement, Shadow, Title, round_edges,
 };
+use crate::wallpaper::wallpapers;
 use crate::winit::Winit;
 use crate::workspaces::desktops::{MAX_DESKTOPS, Slide, desktop_x, gap, gap_x, stride};
 use crate::workspaces::expansion::strip::{Hit, add_centre, close_centre, pill, split_shares};
@@ -274,13 +275,6 @@ pub fn elements(
             frame,
         );
     }
-}
-
-fn wallpapers(layers: &LayerMap) -> impl Iterator<Item = (&WlSurface, Rectangle<i32, Logical>)> {
-    layers
-        .layers_on(Layer::Background)
-        .rev()
-        .filter_map(|layer| Some((layer.wl_surface(), layers.layer_geometry(layer)?)))
 }
 
 fn split_name<'a>(left: &'a Window, right: &'a Window) -> Name<'a> {

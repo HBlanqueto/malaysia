@@ -9,6 +9,7 @@ mod scale;
 mod spring;
 mod state;
 mod tiling;
+mod wallpaper;
 mod window_grab;
 mod window_style;
 mod winit;

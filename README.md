@@ -61,6 +61,11 @@ cargo build
 
 `nix build` builds it as a package.
 
+`crates/` holds one crate per program: `malaysia-compositor`,
+`malaysia-wallpaper` and, later, the shell with a folder per component.
+Inside the compositor each area is a folder of its own, such as
+`src/wallpaper/`, `src/workspaces/` and `src/effects/`.
+
 ## Run
 
 ```sh
