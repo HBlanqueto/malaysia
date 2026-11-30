@@ -32,16 +32,24 @@
               lockFile = ./Cargo.lock;
               allowBuiltinFetchGit = true;
             };
-            nativeBuildInputs = [ pkgs.pkg-config ];
+            nativeBuildInputs = [
+              pkgs.pkg-config
+              pkgs.rustPlatform.bindgenHook
+            ];
             postInstall = ''
               install -Dm644 crates/malaysia-compositor/malaysia-expansion.desktop -t $out/share/applications
               cp -r data/icons $out/share/icons
+            '';
+            postFixup = ''
+              patchelf --add-rpath ${pkgs.vulkan-loader}/lib $out/bin/malaysia-wallpaper
             '';
             buildInputs = with pkgs; [
               libxkbcommon
               libgbm
               libglvnd
+              libheif
               libinput
+              libva
               seatd
               udev
               wayland
@@ -483,9 +491,12 @@
               [
                 libglvnd
                 mesa
+                vulkan-loader
                 wayland
               ]
             );
+            VK_DRIVER_FILES = "${pkgs.mesa}/share/vulkan/icd.d";
+            LIBVA_DRIVERS_PATH = "${pkgs.mesa}/lib/dri";
             __EGL_VENDOR_LIBRARY_DIRS = "${pkgs.mesa}/share/glvnd/egl_vendor.d";
             GBM_BACKENDS_PATH = "${pkgs.mesa}/lib/gbm";
             hardeningDisable = [ "fortify" ];

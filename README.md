@@ -11,7 +11,8 @@ fractional. It tells BarrierKit apps, through `limitless_window_style_v1`, that
 the compositor frames their windows, and it draws that frame on every window:
 the continuous corner of macOS, an outline outside, an inner line inside and
 the macOS shadow, stronger under the main window. A client on
-wlr-layer-shell's Background layer is the wallpaper of every Desktop.
+wlr-layer-shell's Background layer, `malaysia-wallpaper`, is the wallpaper of
+every Desktop.
 It runs in two ways:
 
 - **Directly on a display.** Started from a TTY by a normal user, it takes its
@@ -149,7 +150,22 @@ What it needs:
   font, on NixOS with
   `fonts.fontconfig.defaultFonts.sansSerif = [ "Adwaita Sans" ];`.
 
-Clients draw with software rendering for now.
+With a hardware GPU, clients draw on it through `linux-dmabuf`; with a
+software or virtual GPU they draw on the CPU.
+
+## Wallpaper
+
+`malaysia-wallpaper` is the desktop's wallpaper, a client of its own that
+draws with `wgpu` on Vulkan only, one wlr-layer-shell Background surface per
+display, the picture filling it. It shows a HEIC still through libheif, or loops an MP4, MOV, MKV or WebM video through
+[ferricast](https://github.com/SergioRibera/ferricast), H.264 decoded on the
+GPU with VA-API. A video follows the compositor's frame callbacks, so it
+stops while its Desktop is hidden or covered.
+
+```sh
+nix develop -c ./dev.sh demo ~/Pictures/wallpaper.heic
+WAYLAND_DISPLAY=wayland-1 malaysia-wallpaper ~/Videos/wallpaper.mp4
+```
 
 ## Expansion
 

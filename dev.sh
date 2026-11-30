@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
-[ "$#" -eq 1 ] && [ "$1" = demo ] || { echo "Usage: dev.sh demo" >&2; exit 2; }
+[ "$#" -ge 1 ] && [ "$#" -le 2 ] && [ "$1" = demo ] || { echo "Usage: dev.sh demo [wallpaper]" >&2; exit 2; }
+picture=${2:+$(realpath "$2")}
 cd "$(dirname "$0")"
 cargo build
 mkdir -p "$XDG_RUNTIME_DIR/malaysia"
@@ -16,8 +17,12 @@ while [ -z "$socket" ]; do
     sleep 0.1
     socket=$(sed -n '/listening/s/.*\(wayland-[0-9]*\).*/\1/p' "$log")
 done
+if [ -n "$picture" ]; then
+    WAYLAND_DISPLAY=$socket target/debug/malaysia-wallpaper "$picture" &
+    client=$!
+fi
 WAYLAND_DISPLAY=$socket foot &
-client=$!
+client="$client $!"
 echo "$socket  (more clients: WAYLAND_DISPLAY=$socket <program>)"
 echo "log: $log  (close the window or press Ctrl-C to end)"
 wait "$compositor"

@@ -1,0 +1,14 @@
+[package]
+name = "malaysia-wallpaper"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ferricast-player.workspace = true
+libheif-rs.workspace = true
+pollster.workspace = true
+sctk.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+wgpu.workspace = true

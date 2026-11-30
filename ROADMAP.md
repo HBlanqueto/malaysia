@@ -41,7 +41,9 @@ shrinks toward the strip and previews the Split View it would make, and a
 released window flies to where it lands. A client on wlr-layer-shell's
 Background layer is the wallpaper: it slides with every Desktop, stays behind
 Expansion's spread windows, shows in the thumbnails and blurs under the
-strip. The row of workspaces of the proposal is
+strip; `malaysia-wallpaper` draws that wallpaper with `wgpu` on Vulkan,
+from a HEIC still or a looping video decoded by ferricast. The row of
+workspaces of the proposal is
 built; what is left of it is in «Known gaps». The proposal is in
 [crates/malaysia-compositor/src/workspaces/README.md](crates/malaysia-compositor/src/workspaces/README.md). With a hardware GPU, clients draw on it through
 `linux-dmabuf`. Nested, the compositor has run on the development laptop's GPU; directly
@@ -103,6 +105,8 @@ scale of 5/3):
 | 42 | The store followed live, with `ctappearance`'s watch on the event loop | saving `appearance.domain` changes the frame's scheme, the accent of Expansion's rings and Reduce Motion at once, with no restart | done |
 | 43 | wlr-layer-shell, with its Background layer drawn | `swaybg` shows its image under every Desktop, sliding with each one, behind the windows spread in Expansion, inside every Desktop thumbnail and blurred under the strip | done |
 | 44 | `linux-dmabuf`, with default feedback on the renderer's render node | with a hardware GPU, `eglgears_wayland` and `vkcube` draw on it, next to `foot` on shared memory; with a software or virtual GPU the global is not offered, and a buffer that fails to import is refused | done |
+| 45 | `malaysia-wallpaper`: `smithay-client-toolkit`, `wgpu` on Vulkan only and `libheif-rs` | the primary picture of a HEIC (a macOS wallpaper) fills one Background surface per display, sharp at scale 2, on RADV through `linux-dmabuf` or on lavapipe through shared memory | done |
+| 46 | Video wallpapers with `ferricast-player` and VA-API | an MP4, MOV, MKV or WebM loops behind the Desktops, its NV12 frames turned to colour on the GPU with the stream's matrix and range, paced by its clock and the frame callbacks: H.264 at 1080p30 costs 6 to 7 % of a core on the GPU against 47 % in software, and nothing while hidden | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -247,6 +251,14 @@ screenshots to `dir`). What only real hardware can prove is marked here as
 **not verified on hardware** until someone runs it.
 
 ## Known gaps
+
+- `malaysia-wallpaper` takes its picture as an argument: there is no
+  wallpaper store or Settings yet, and the same picture fills every display
+  and Desktop. A dynamic HEIC shows only its primary picture, and a Display
+  P3 one is shown as sRGB. A video with no matrix is taken as BT.709. Only
+  H.264 decodes on the GPU, and ferricast reads each frame back to the CPU
+  and allocates it before it is uploaded again. A lost GPU device ends the
+  client, and nothing restarts it.
 
 - Layer shell serves only the Background layer: a Bottom, Top or Overlay
   surface is closed as soon as it is created. One wallpaper serves every Desktop; a
@@ -617,6 +629,16 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   scale, so it loses a few pixels of height the first time its state changes.
 
 ## Not verified
+
+- `malaysia-wallpaper` (steps 45 and 46): `SequoiaDynamic.heic` and a
+  generated 1080p30 H.264 pan, against a headless sway on lavapipe and on
+  RADV, and against malaysia nested in it on RADV: Expansion with the strip
+  grown blurs the wallpaper under it (the mean Laplacian of the strip is 0.06
+  of the wallpaper below it with the still and 0.41 with the video, 0.95
+  before the strip grows), the thumbnails show it and the blur follows the
+  video. Not checked: directly on DRM, a fractional scale (at 5/3 the buffer
+  is twice the size and the compositor shrinks it), more than one display
+  and the NixOS machine.
 
 - `linux-dmabuf` (step 44): nested inside a headless sway on the laptop's
   AMD GPU (radeonsi and RADV), the global on renderD128, `vkcube --wsi
