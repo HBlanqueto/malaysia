@@ -26,8 +26,8 @@ use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::utils::{DeviceFd, IsAlive, Logical, Point};
 use smithay::wayland::compositor::with_states;
 
+use crate::backend::scale::output_scale;
 use crate::effects::Effects;
-use crate::scale::output_scale;
 use crate::state::{Backend, Element, Row, State, elements};
 
 type Compositor =

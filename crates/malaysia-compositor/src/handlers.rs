@@ -32,7 +32,7 @@ use smithay::wayland::shell::xdg::{
 use smithay::wayland::shm::{ShmHandler, ShmState};
 
 use crate::state::{ClientState, State};
-use crate::window_grab::{Drag, WindowGrab};
+use crate::windows::window_grab::{Drag, WindowGrab};
 use crate::workspaces::full_screen::is_full_screen;
 
 impl CompositorHandler for State {

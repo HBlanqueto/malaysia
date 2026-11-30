@@ -8,7 +8,7 @@ use smithay::utils::{IsAlive, Logical, Rectangle, SERIAL_COUNTER, Serial};
 
 use crate::spring::{Motion, Spring};
 use crate::state::State;
-use crate::window_grab::{Drag, WindowGrab};
+use crate::windows::window_grab::{Drag, WindowGrab};
 use crate::workspaces::full_screen::reindex_origins;
 
 #[derive(Clone, Copy, Debug, PartialEq)]

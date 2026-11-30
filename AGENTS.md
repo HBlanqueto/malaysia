@@ -24,7 +24,7 @@ was solved; never copy a file whole.
   seat, udev or real GPU: what needs them is verified on a Linux host before
   it is pushed.
 - The rules below that name code not yet rebuilt (shell, `bk`, `ctdesign`,
-  `config.rs`, i18n) apply when that part returns.
+  `config/`, i18n) apply when that part returns.
 
 > **Repository:** `bk`, `ctdesign`, `ctappearance` and `limitless`
 > live in [`github.com/HBlanqueto/barrierkit`](https://github.com/HBlanqueto/barrierkit).
@@ -154,7 +154,7 @@ Applies to decorations, chrome, shadows, blur, borders, themes and shell.
    and `ragnarok`), **never** `freya` or `freya-winit`, and uses `ctdesign`.
    Grade Animation is a module of the kit on `freya-animation`, with its own
    spring. `limitless` is the private app↔compositor protocol; the compositor
-   implements it, starting with `window_style.rs`. `otto-kit`,
+   implements it, starting with `protocols/window_style.rs`. `otto-kit`,
    `otto-foundations`, `otto-dbus`, `otto-surface-style` and `laye-rs` are not
    used.
 
@@ -293,7 +293,8 @@ fn contains_includes_the_top_left_and_excludes_the_bottom_right() { … }
 
 - One module per topic (`cursor.rs`, `lock.rs`, `spaces.rs`…). If a file
   passes about 1500 lines, the next new function goes in its own module.
-- A new option is added in `config.rs` and nowhere else.
+- A new option, anything Settings may change while malaysia runs, is added
+  in `config/` and nowhere else.
 - The visible text of the shell and of Settings goes in
   `i18n/{en,es}/<crate>.ftl` and is read with `tr!`; never a literal in the
   code. Guide: barrierkit's `docs/barrierkit/17-languages.md`.

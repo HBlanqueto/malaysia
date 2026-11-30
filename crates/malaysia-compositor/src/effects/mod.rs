@@ -27,8 +27,8 @@ pub use label::{Name, app_id, with_text};
 pub use lines::Lines;
 pub use shadow::Shadow;
 
+use crate::protocols::window_style::corner_radius;
 use crate::state::Element;
-use crate::window_style::corner_radius;
 use corner::Curve;
 use label::Labels;
 use strip::Chrome;

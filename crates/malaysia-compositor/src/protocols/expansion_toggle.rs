@@ -6,7 +6,7 @@ use limitless::server::expansion::limitless_expansion_v1::limitless_expansion_v1
     self, LimitlessExpansionV1,
 };
 
-use crate::sibling;
+use crate::protocols::sibling;
 use crate::state::State;
 
 pub const VERSION: u32 = 1;

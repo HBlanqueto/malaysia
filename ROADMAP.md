@@ -101,7 +101,7 @@ scale of 5/3):
 | 38 | The rest of Expansion | Alt+click on a thumbnail switches and stays; Ctrl+digit goes to that Desktop; near "+" a new Desktop peeks in at the right edge and slides into the row on a click, after the last Desktop and before the full-screen Spaces; thumbnails are reordered by dragging, and a removed one closes up the row; a window dropped on a full-screen thumbnail makes a Split View; Space enlarges the window under the pointer; Ctrl+Down shows the windows of the front app (App Exposé); an empty Desktop says "No Available Windows" | done |
 | 39 | Expansion as measured on macOS's third and fourth passes | a held window grows the strip at once and shrinks with the pointer's rise to .074 at the strip's edge; over a full-screen thumbnail the thumbnail shows the Split View the drop makes, the held window keeping its own width; the hover ring sits 3 outside the window; the empty Desktop's capsule fades in with the windows; the strip slides on its own spring and drops its line and shadow when Expansion closes | done |
 | 40 | Expansion's drop as measured | a released window flies on its own spring back to its slot, to its miniature in the thumbnail of the Desktop it was dropped on, or into the placeholder of a full-screen Space, and changes Desktop when it lands; the strip enters 21 ms after the windows; the joined name fades out when the held window leaves a full-screen thumbnail; the placeholder is macOS's gradient; no ring while Expansion opens | done |
-| 41 | `ctappearance`, BarrierKit's appearance store, read by `config.rs` | `color_scheme` and `reduced_motion` in `~/.config/malaysia/appearance.domain` set the frame's scheme and Reduce Motion, in place of two temporary environment variables | done |
+| 41 | `ctappearance`, BarrierKit's appearance store, read by `config/` | `color_scheme` and `reduced_motion` in `~/.config/malaysia/appearance.domain` set the frame's scheme and Reduce Motion, in place of two temporary environment variables | done |
 | 42 | The store followed live, with `ctappearance`'s watch on the event loop | saving `appearance.domain` changes the frame's scheme, the accent of Expansion's rings and Reduce Motion at once, with no restart | done |
 | 43 | wlr-layer-shell, with its Background layer drawn | `swaybg` shows its image under every Desktop, sliding with each one, behind the windows spread in Expansion, inside every Desktop thumbnail and the new Desktop's preview by "+", and blurred under the strip | done |
 | 44 | `linux-dmabuf`, with default feedback on the renderer's render node | with a hardware GPU, `eglgears_wayland` and `vkcube` draw on it, next to `foot` on shared memory; with a software or virtual GPU the global is not offered, and a buffer that fails to import is refused | done |
@@ -146,9 +146,14 @@ The decisions and the new dependencies are in the «Design» section of
 
 Layout, decided on 2026-11-30: `crates/` holds one crate per program
 (`malaysia-compositor`, `malaysia-wallpaper`, later `malaysia-shell` with a
-folder per component), and inside the compositor each such area has a folder
-of its own (`src/wallpaper/`, `src/workspaces/`, `src/effects/`), not loose
-files.
+folder per component), and inside the compositor each area has a folder of
+its own, not loose files: `backend/` (DRM, winit, the scale), `config/`
+(what Settings may change while it runs; today the appearance), `effects/`
+(with the blur in `effects/blur/`, where the tinted blur and the glass
+tests go), `protocols/` (the private globals and who may use them),
+`wallpaper/`, `windows/` (placing, tiling, dragging) and `workspaces/`.
+`main.rs`, `state.rs`, `handlers.rs`, `input.rs` and `spring.rs` stay at
+the root.
 
 ## What macOS does (measured, 2026-11-25)
 

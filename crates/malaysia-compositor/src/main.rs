@@ -1,19 +1,13 @@
+mod backend;
 mod config;
-mod drm;
 mod effects;
-mod expansion_toggle;
 mod handlers;
 mod input;
-mod placement;
-mod scale;
-mod sibling;
+mod protocols;
 mod spring;
 mod state;
-mod tiling;
 mod wallpaper;
-mod window_grab;
-mod window_style;
-mod winit;
+mod windows;
 mod workspaces;
 
 use std::path::PathBuf;
@@ -42,12 +36,12 @@ use smithay::wayland::socket::ListeningSocketSource;
 use smithay::wayland::viewporter::ViewporterState;
 use tracing_subscriber::{filter::Targets, fmt, prelude::*};
 
-use crate::drm::Drm;
-use crate::expansion_toggle::ExpansionToggle;
+use crate::backend::drm::Drm;
+use crate::backend::winit::Winit;
 use crate::input::{REPEAT_DELAY, REPEAT_RATE};
+use crate::protocols::expansion_toggle::ExpansionToggle;
+use crate::protocols::window_style::WindowStyle;
 use crate::state::{Backend, ClientState, State};
-use crate::window_style::WindowStyle;
-use crate::winit::Winit;
 use crate::workspaces::expansion::Expansion;
 
 fn dmabuf_feedback(backend: &mut Backend) -> Result<DmabufFeedback, String> {
@@ -81,7 +75,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with(fmt::layer())
         .with(filter)
         .init();
-    LazyLock::force(&sibling::INSTALL_DIR);
+    LazyLock::force(&protocols::sibling::INSTALL_DIR);
     let device = std::env::args_os().nth(1).map(PathBuf::from);
     let nested = std::env::var_os("WAYLAND_DISPLAY").is_some();
 
@@ -132,10 +126,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     FractionalScaleManagerState::new::<State>(&display_handle);
     ViewporterState::new::<State>(&display_handle);
-    display_handle
-        .create_global::<State, LimitlessWindowStyleV1, _>(window_style::VERSION, WindowStyle);
+    display_handle.create_global::<State, LimitlessWindowStyleV1, _>(
+        protocols::window_style::VERSION,
+        WindowStyle,
+    );
     display_handle.create_global::<State, LimitlessExpansionV1, _>(
-        expansion_toggle::VERSION,
+        protocols::expansion_toggle::VERSION,
         ExpansionToggle,
     );
 

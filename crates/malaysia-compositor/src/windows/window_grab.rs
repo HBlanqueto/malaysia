@@ -14,7 +14,7 @@ use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::{ToplevelSurface, XdgToplevelSurfaceData};
 
 use crate::state::State;
-use crate::tiling::size_limits;
+use crate::windows::tiling::size_limits;
 
 #[derive(Clone, Copy)]
 struct Resize {

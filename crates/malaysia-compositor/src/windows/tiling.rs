@@ -5,9 +5,9 @@ use smithay::utils::{FrameExtents, Logical, Point, Rectangle, Serial, Size};
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::SurfaceCachedState;
 
-use crate::placement::location;
 use crate::state::State;
-use crate::window_grab::acked;
+use crate::windows::placement::location;
+use crate::windows::window_grab::acked;
 use crate::workspaces::full_screen::is_full_screen;
 
 const MARGIN: i32 = ctdesign::WINDOW_TILE_MARGIN;

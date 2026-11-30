@@ -30,12 +30,12 @@ use smithay::wayland::shell::wlr_layer::WlrLayerShellState;
 use smithay::wayland::shell::xdg::XdgShellState;
 use smithay::wayland::shm::ShmState;
 
-use crate::drm::Drm;
+use crate::backend::drm::Drm;
+use crate::backend::winit::Winit;
 use crate::effects::{
     Backdrop, Badge, Clipped, Effects, Lines, Name, Placement, Shadow, Title, round_edges,
 };
 use crate::wallpaper::{send_wallpaper_frames, update_wallpaper_scanout, wallpapers};
-use crate::winit::Winit;
 use crate::workspaces::desktops::{MAX_DESKTOPS, Slide, desktop_x, gap, gap_x, stride};
 use crate::workspaces::expansion::strip::{Hit, add_centre, close_centre, pill, split_shares};
 use crate::workspaces::expansion::{Expansion, Lifted, of_app};

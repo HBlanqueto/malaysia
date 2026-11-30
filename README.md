@@ -66,8 +66,9 @@ debug information: a rebuild after one changed file takes about 2 s.
 
 `crates/` holds one crate per program: `malaysia-compositor`,
 `malaysia-wallpaper` and, later, the shell with a folder per component.
-Inside the compositor each area is a folder of its own, such as
-`src/wallpaper/`, `src/workspaces/` and `src/effects/`.
+Inside the compositor each area is a folder of its own: `backend/`,
+`config/` (what Settings may change while it runs), `effects/` (the blur in
+`effects/blur/`), `protocols/`, `wallpaper/`, `windows/` and `workspaces/`.
 
 ## Run
 

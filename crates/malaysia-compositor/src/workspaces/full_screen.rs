@@ -8,11 +8,11 @@ use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::Sta
 use smithay::utils::{IsAlive, Logical, Point, Rectangle, SERIAL_COUNTER, Serial, Size};
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
-use crate::placement::placed;
 use crate::spring::Spring;
 use crate::state::State;
-use crate::tiling::{fits, size_limits};
-use crate::window_grab::{Drag, WindowGrab, send_if_all_acked};
+use crate::windows::placement::placed;
+use crate::windows::tiling::{fits, size_limits};
+use crate::windows::window_grab::{Drag, WindowGrab, send_if_all_acked};
 use crate::workspaces::desktops::{
     Direction, MAX_DESKTOPS, Slide, after_insertion, move_window, suspend,
 };

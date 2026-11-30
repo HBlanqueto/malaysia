@@ -15,7 +15,7 @@ use smithay::wayland::shell::wlr_layer::{
     Layer, LayerSurface as WlrLayerSurface, WlrLayerShellHandler, WlrLayerShellState,
 };
 
-use crate::sibling;
+use crate::protocols::sibling;
 use crate::state::State;
 
 const HIDDEN_FRAME_INTERVAL: Duration = Duration::from_secs(1);
