@@ -274,6 +274,30 @@ const GLASS: [Material; 2] = measured(
     ],
 );
 
+const INSPECTOR: [Material; 2] = measured(
+    ctdesign::MATERIAL_INSPECTOR_BLUR,
+    [ctdesign::MATERIAL_INSPECTOR_SATURATION; 2],
+    [
+        ctdesign::MATERIAL_INSPECTOR_TINT_LIGHT,
+        ctdesign::MATERIAL_INSPECTOR_TINT_DARK,
+    ],
+    [1.0, 1.0],
+    [0.0, 0.0],
+    [
+        INSPECTOR_SOLID_LIGHT,
+        ctdesign::GLASS_INSPECTOR_INACTIVE_DARK,
+    ],
+    [
+        INSPECTOR_SOLID_LIGHT,
+        ctdesign::GLASS_INSPECTOR_INACTIVE_DARK,
+    ],
+);
+
+const INSPECTOR_SOLID_LIGHT: Rgba = Rgba {
+    a: 1.0,
+    ..ctdesign::MATERIAL_INSPECTOR_TINT_LIGHT
+};
+
 const fn pocket(scale: f32, offset: f32, reduced: Rgba) -> Material {
     let opacity = 1.0 - scale;
     let level = offset / opacity;
@@ -325,6 +349,7 @@ pub fn material(kind: Kind, dark: bool) -> Material {
         Kind::Material(Wire::Sheet) => SHEET,
         Kind::Material(Wire::HudWindow) => HUD_WINDOW,
         Kind::Material(Wire::ToolTip) => TOOL_TIP,
+        Kind::Material(Wire::Inspector) => INSPECTOR,
         Kind::Material(_) => SIDEBAR,
         Kind::Glass(_) => GLASS,
     })[usize::from(dark)]

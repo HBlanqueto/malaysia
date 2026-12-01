@@ -571,6 +571,7 @@ impl Effects {
                             self.transparency_reduced,
                             cut.main,
                             shorter,
+                            effect.place,
                         ),
                         program: program.clone(),
                         blur: programs.blur.clone(),

@@ -13,6 +13,7 @@ uniform vec2 frame_size;
 uniform float radius;
 uniform float points;
 uniform vec2 level;
+uniform vec4 rim_layout;
 uniform vec4 lens;
 uniform vec4 face;
 uniform vec4 fill;
@@ -33,6 +34,7 @@ uniform vec4 rim_distance_2_2;
 uniform vec4 rim_distance_2_3;
 uniform vec4 rim_distance_2_4;
 uniform vec4 blur;
+uniform vec4 outline;
 uniform vec4 tone_0;
 uniform vec4 tone_1;
 uniform vec4 tone_2;
@@ -113,7 +115,7 @@ void main() {
     vec2 normal = -gradient * inversesqrt(max(dot(gradient, gradient), 1e-12));
     vec2 facing = abs(normal) + 1e-6 * step(frame_size, frame_size.yx);
     float folded = degrees(atan(facing.y, facing.x));
-    float angle_bin = clamp(folded / 7.5 - 0.5, 0.0, 11.0);
+    float angle_bin = clamp(folded / rim_layout.x - 0.5, 0.0, 11.0);
     float lens_depth = depth / lens.y;
     float shift = lens_depth >= 0.0 && lens_depth < 1.0
         ? lens.x * (exp(-lens.z * lens_depth) - lens.w)
@@ -121,14 +123,16 @@ void main() {
     vec2 target = position - normal * shift * points;
     vec3 body = faced(blur.y > 0.0 ? blurred(position, target, depth) : halved(position, target));
     vec3 backdrop = texture2D(tex, clamp(v_coords, 0.5 * texel, (valid - 0.5) * texel)).rgb;
+    vec2 outlined = mix(outline.zw, outline.xy, folded / 90.0);
+    backdrop += clamp(edge_distance + points + 0.5, 0.0, 1.0) * (outlined.x * backdrop + outlined.y);
     vec3 shown = mix(backdrop, body, clamp(edge_distance + 0.5, 0.0, 1.0));
     float outward = -depth;
-    float distance_bin = max(2.0 * outward + 15.5, 0.0);
+    float distance_bin = max(rim_layout.y * outward + rim_layout.z, 0.0);
     float rim = angled(angle_bin, rim_angle_1_0, rim_angle_1_1, rim_angle_1_2)
             * distanced(distance_bin, rim_distance_1_0, rim_distance_1_1, rim_distance_1_2,
                 rim_distance_1_3, rim_distance_1_4)
         + angled(angle_bin, rim_angle_2_0, rim_angle_2_1, rim_angle_2_2)
             * distanced(distance_bin, rim_distance_2_0, rim_distance_2_1, rim_distance_2_2,
                 rim_distance_2_3, rim_distance_2_4);
-    gl_FragColor = vec4(clamp(shown + rim * step(-8.0, outward) / 255.0, 0.0, 1.0), 1.0);
+    gl_FragColor = vec4(clamp(shown + rim * step(rim_layout.w, outward) / 255.0, 0.0, 1.0), 1.0);
 }

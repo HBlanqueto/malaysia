@@ -116,6 +116,7 @@ scale of 5/3):
 | 53 | Large Liquid Glass, the body: a glass region of 64 points and more in the main window blurs what is under it by its depth and takes the tone of its size, on BarrierKit `5a58ae20` | a BarrierKit glass panel shows what is under it softly blurred, more toward its centre, bent at its edge, with the glass's tone and rim; with Reduce Transparency every glass is one constant colour | done |
 | 54 | A popover appears: a spring for each popup that asks for the `popover` material (step 53, the large glass, is under «After this stage») | Fushi's Edit Tags popover grows from its button with macOS's spring, its opacity following its size; a menu still appears whole at once | done |
 | 56 | Drag and drop between clients: Smithay's drag grab, started from the click that the client names in `wl_data_device.start_drag`, and the drag icon | a folder dragged in Fushi carries its icon under the pointer and is dropped on another folder; Escape, a release outside every window, a Desktop switch or Expansion cancel the drag | done |
+| 57 | `limitless_effects_v1` at version 2: a glass says which place it is, and the `inspector` material, on BarrierKit `3993d9fa` | in dark, Fushi's toolbar capsules take Finder's own toolbar look: darker than the generic glass, a bright rim only along the top and bottom, a dark outline at the ends, and flat with only an outline when the window is not main; its preview pane is the inspector material | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -144,8 +145,7 @@ appears) are done:
    stay plain materials.
 3. Glass containers, whose shapes merge, with Finder's spacing of about
    9 points, once BarrierKit groups its toolbar.
-4. Finder's own toolbar tone, which is not the generic glass: the protocol
-   must say which place a glass is, and the Light figures are not measured.
+4. The toolbar place in light, which is not measured, and at scale 2.
 
 Then:
 
@@ -298,36 +298,9 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   and more in a window that is not main, are still put together from
   `TOOLGROUP_BG` and the regular `MATERIAL` tier, with no saturation.
   Not drawn: the shadow of a glass, glass containers and their spacing,
-  `ext-background-effect-v1` and macOS's 5 % colour layer.
-- Large glass (step 53). A regular glass of 64 points and more, in the
-  main window and with a corner radius, keeps two blurred copies of what
-  is under it beside the sharp capture and mixes them by depth: a Gaussian
-  of 4 points one point inside the edge, 8 at the centre of a shape of 160
-  points and more, read at the point the lens gives; its tone then takes
-  `ctdesign`'s tone delta. A clear glass of that size is the small glass's
-  drawing with a deeper lens. With Reduce Transparency every glass, small
-  or large, is one constant colour, the reduced look of its style over the
-  window's background: 255 and 51 for regular, 64 and 21 for clear. That is
-  a deliberate departure from macOS, whose reduced glass still follows
-  what is behind it: the owner asked for designed solids, not surfaces
-  that are only less transparent, as macOS's are. A glass of exactly 64 points takes the
-  full tone delta with no blur yet, as `ctdesign`'s size rule gives it.
-- Small glass (step 52). A glass region whose shorter side is under
-  64 points is `ctdesign`'s Liquid Glass: one capture of what is under it
-  at full size, read at half resolution as macOS does, moved inward by the
-  lens near the edge, toned by the look of its style, regular or clear, and
-  ringed by the rim table from 8 points inside to 1.25 points outside. A
-  window that is not main draws the inactive look. Differences from
-  macOS: Finder's toolbar capsules are darker than the generic glass and
-  lose lens and rim when the window is not key; the reference blurs the
-  last point inside the edge and this does not; a glass has no shadow; while a popover
-  grows or Expansion is open a glass is the flat veil of step 49. The
-  shader holds the layout of `ctdesign`'s rim table (bins of half a point
-  from 8 points inside, 7.5 degrees) until BarrierKit exports it, and
-  BarrierKit still draws its own hairline on top until it leaves the rim to
-  the compositor. The scroll edge (step 51) is the strip of a surface along
-  one edge, as deep as the client says: what is under it blurred with the
-  pocket's 3.4 and toned with macOS's line, 0.5 c + 136 in light and
+  `ext-background-effect-v1` and macOS's 5 % colour layer. The scroll edge
+  (step 51) is the strip of a surface along one edge, as deep as the
+  client says: what is under it blurred with the pocket's 3.4 and toned with macOS's line, 0.5 c + 136 in light and
   0.4 c + 25 in dark. The three styles draw the same, as AppKit's do.
   With Reduce Transparency the strip is the window's background colour,
   opaque, in every window; macOS also draws a hairline under the toolbar
@@ -364,7 +337,46 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   full-screen growth ends. Any client may ask for it, though the protocol
   is meant for BarrierKit's. Its cost on the GPU is not measured: each
   region is its own capture of the frame, up to 16 for a surface.
-
+- Large glass (step 53). A regular glass of 64 points and more, in the
+  main window and with a corner radius, keeps two blurred copies of what
+  is under it beside the sharp capture and mixes them by depth: a Gaussian
+  of 4 points one point inside the edge, 8 at the centre of a shape of 160
+  points and more, read at the point the lens gives; its tone then takes
+  `ctdesign`'s tone delta. A clear glass of that size is the small glass's
+  drawing with a deeper lens. With Reduce Transparency every glass, small
+  or large, is one constant colour, the reduced look of its style over the
+  window's background: 255 and 51 for regular, 64 and 21 for clear. That is
+  a deliberate departure from macOS, whose reduced glass still follows
+  what is behind it: the owner asked for designed solids, not surfaces
+  that are only less transparent, as macOS's are. A glass of exactly 64
+  points takes the full tone delta with no blur yet, as `ctdesign`'s size
+  rule gives it.
+- Small glass (step 52). A glass region whose shorter side is under
+  64 points is `ctdesign`'s Liquid Glass: one capture of what is under it
+  at full size, read at half resolution as macOS does, moved inward by the
+  lens near the edge, toned by the look of its style, regular or clear, and
+  ringed by the rim table from 8 points inside to 1.25 points outside. A
+  window that is not main draws the inactive look. Differences from
+  macOS: the reference blurs the last point inside the edge and this does
+  not; a glass has no shadow; while a popover grows or Expansion is open a
+  glass is the flat veil of step 49.
+- The toolbar place (step 57). A glass that says it is a `toolbar_group`
+  is drawn, in dark, with Finder's toolbar look in place of the generic
+  one: its face is a gain and an offset on what it captures, 0.46 c + 32
+  in the main window and 0.44 c + 28 otherwise; in the main window the
+  first three points inside the top and the bottom edge are brighter by
+  39, 10 and 6 levels, fading toward the ends, and the generic lens stays;
+  the first point outside is the backdrop itself at the top and bottom and
+  about a third of it at the ends. A window that is not main has no lens
+  and no rim, only an outline. In light, with Reduce Transparency and for
+  a glass of 64 points and more in a window that is not main, a placed
+  glass is the generic one. Unmeasured, and drawn as the protocol reads:
+  the outline between the top and the ends, a line of the edge's angle;
+  the lens of a toolbar glass; clear glass with a place; scale 2, where a
+  point is two pixels. The preview pane's `inspector` material blurs 9
+  points and tints 64 %, with saturation 1.4; its fill in a light window
+  that is not main and its Reduce Transparency fills were not measured and
+  are the opaque tint in light and the measured not-main fill in dark.
 - `malaysia-wallpaper` takes its picture as an argument: there is no
   wallpaper store or Settings yet, and the same picture fills every display
   and Desktop. To change it, start a second `malaysia-wallpaper` and end the
@@ -795,6 +807,25 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   Desktop switch with two Desktops, a drag with no data source, the icon
   on the direct backend, where it is drawn in the frame and never on a
   plane, a second `start_drag` with the same click, and a scale above 1.
+
+- The toolbar place and the inspector material (step 57, 2026-12-01),
+  nested on llvmpipe in the box of `vm.sh` at scale 1, with BarrierKit's
+  main after `3993d9fa` and Fushi `a879904`. Tool groups over grey 0, 41,
+  128 and 255 in dark read 31, 50, 91, 150 inside in the main window and
+  84 and 141 over the last two otherwise; the three rows under the top
+  edge are 39, 10 and 7 brighter and the ends have none; the point outside
+  is the backdrop at the top and 16, 49 and 97 at an end. In Fushi the
+  capsules read 50 and 45 over its bar, and the preview pane 39, 40, 38
+  over the files, 37, 38, 42 in a window that is not main or with Reduce
+  Transparency, and 244 in light. A client that speaks version 1 draws
+  the same bytes as before: step 52's and 53's scenes and Fushi's six
+  surfaces, but for single pixels of 1 level. Not checked: the place on
+  vkms and on a hardware GPU; scale 2 and fractional scales, where a rim
+  row is spread over neighbouring pixels; the outline along the curved
+  ends against Finder's; light, where the place is the generic glass; a
+  coloured backdrop, on which the gain is assumed the same for each
+  channel; the inspector pane over a black and white edge and its
+  saturation.
 
 - Large glass (step 53, 2026-12-01), on llvmpipe in the box of `vm.sh` at
   scale 1 with a lab client of 160 and 300 point rounded squares. Nested:

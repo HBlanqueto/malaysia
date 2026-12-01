@@ -1,7 +1,10 @@
 use std::cell::RefCell;
+use std::sync::LazyLock;
 
-use ctdesign::{GlassRim, GlassSet, Rgba};
-use limitless::server::effects::limitless_effects_v1::limitless_glass_effect_v1::Style;
+use ctdesign::{
+    GlassRim, GlassSet, RIM_ANGLE_BIN, RIM_BINS, RIM_FINE_STEP, RIM_SHADOW_FROM, RIM_START, Rgba,
+};
+use limitless::server::effects::limitless_effects_v1::limitless_glass_effect_v1::{Place, Style};
 use smithay::backend::renderer::element::{Element, Id, RenderElement};
 use smithay::backend::renderer::gles::{
     Capability, GlesError, GlesFrame, GlesRenderer, GlesTexProgram, GlesTexture, Uniform,
@@ -15,13 +18,31 @@ use smithay::utils::{Buffer, Physical, Rectangle, Scale, Size};
 use super::{Textures, blur_pass, halve, on_framebuffer, reduced, sampled, texel, texture};
 use crate::effects::Shape;
 
-const FIRST_BIN_START: f32 = -8.0;
-const BIN_POINTS: f32 = 0.5;
-const PACKED_BINS: usize = 19;
+const PACKED_BINS: usize = ((RIM_SHADOW_FROM - RIM_START) / RIM_FINE_STEP - 0.5) as usize;
 const SENT_BINS: usize = PACKED_BINS.next_multiple_of(4);
-const FRAME_UNIFORMS: usize = 11;
+const FRAME_UNIFORMS: usize = 12;
 const BLUR: usize = 3 + (24 + 2 * SENT_BINS) / 4;
-const LOOK_VECTORS: usize = BLUR + 4;
+const LOOK_VECTORS: usize = BLUR + 5;
+const RIM_LAYOUT: [f32; 4] = [
+    RIM_ANGLE_BIN,
+    1.0 / RIM_FINE_STEP,
+    -RIM_START / RIM_FINE_STEP - 0.5,
+    RIM_START,
+];
+
+const TOOLBAR_GROUP: [([f32; 2], [f32; 4]); 2] = [
+    (
+        ctdesign::GLASS_TOOLGROUP_INACTIVE_DARK,
+        ctdesign::GLASS_TOOLGROUP_INACTIVE_OUTLINE_DARK,
+    ),
+    (
+        ctdesign::GLASS_TOOLGROUP_TONE_DARK,
+        ctdesign::GLASS_TOOLGROUP_OUTLINE_DARK,
+    ),
+];
+
+static TOOLBAR_GROUP_RIMS: LazyLock<[GlassRim; 2]> =
+    LazyLock::new(|| [false, true].map(toolbar_group_rim));
 
 const UNIFORMS: [(&str, UniformType); FRAME_UNIFORMS + LOOK_VECTORS] = [
     ("texel", UniformType::_2f),
@@ -35,6 +56,7 @@ const UNIFORMS: [(&str, UniformType); FRAME_UNIFORMS + LOOK_VECTORS] = [
     ("rise", UniformType::_1f),
     ("points", UniformType::_1f),
     ("level", UniformType::_2f),
+    ("rim_layout", UniformType::_4f),
     ("lens", UniformType::_4f),
     ("face", UniformType::_4f),
     ("fill", UniformType::_4f),
@@ -55,6 +77,7 @@ const UNIFORMS: [(&str, UniformType); FRAME_UNIFORMS + LOOK_VECTORS] = [
     ("rim_distance_2_3", UniformType::_4f),
     ("rim_distance_2_4", UniformType::_4f),
     ("blur", UniformType::_4f),
+    ("outline", UniformType::_4f),
     ("tone_0", UniformType::_4f),
     ("tone_1", UniformType::_4f),
     ("tone_2", UniformType::_4f),
@@ -128,8 +151,7 @@ fn reduced_fill(set: &GlassSet, dark: bool) -> Rgba {
 }
 
 pub fn outset(scale: f64) -> i32 {
-    let reach = FIRST_BIN_START + BIN_POINTS * (PACKED_BINS as f32 + 0.5);
-    let pixels = (f64::from(reach) * scale).ceil() as i32;
+    let pixels = (f64::from(RIM_SHADOW_FROM) * scale).ceil() as i32;
     pixels + pixels % 2
 }
 
@@ -144,13 +166,49 @@ fn rim(rim: &GlassRim) -> impl Iterator<Item = &f32> {
         .chain(unsent())
 }
 
-pub fn look(style: Style, dark: bool, solid: bool, main: bool, shorter: f32) -> Look {
+fn toolbar_group_rim(main: bool) -> GlassRim {
+    let angle_1 = std::array::from_fn(|knot| {
+        let degrees = if knot == 11 {
+            90.0
+        } else {
+            RIM_ANGLE_BIN * (knot as f32 + 0.5)
+        };
+        degrees
+            .to_radians()
+            .sin()
+            .powf(ctdesign::GLASS_TOOLGROUP_RIM_ANGLE_POWER)
+    });
+    let distance_1 = std::array::from_fn(|bin| {
+        let center = RIM_START + (bin as f32 + 0.5) * RIM_FINE_STEP;
+        match ctdesign::GLASS_TOOLGROUP_RIM_DARK.get((-center).floor() as usize) {
+            Some(share) if main && center < 0.0 => share * 255.0,
+            _ => 0.0,
+        }
+    });
+    GlassRim {
+        angle_1,
+        angle_2: [0.0; 12],
+        distance_1,
+        distance_2: [0.0; RIM_BINS],
+    }
+}
+
+pub fn look(
+    style: Style,
+    dark: bool,
+    solid: bool,
+    main: bool,
+    shorter: f32,
+    place: Option<Place>,
+) -> Look {
     let set = set(style, dark);
+    let placed = place == Some(Place::ToolbarGroup) && dark && !solid;
+    let ([gain, offset], outline) = TOOLBAR_GROUP[usize::from(main)];
     let adapted = if main { set.active } else { set.inactive }.adapted(&set.scale, shorter);
     let [amount, height] = adapted.refraction;
     let lens = ctdesign::LIQUID_GLASS_LENS;
     let decayed = (-lens.decay).exp();
-    let lens = if solid || height <= 0.0 {
+    let lens = if solid || height <= 0.0 || (placed && !main) {
         [0.0, 1.0, 0.0, 0.0]
     } else {
         [
@@ -162,6 +220,8 @@ pub fn look(style: Style, dark: bool, solid: bool, main: bool, shorter: f32) -> 
     };
     let (face, fill) = if solid {
         ([0.0, 0.0, 1.0, 1.0], reduced_fill(&set, dark))
+    } else if placed {
+        ([offset + gain, offset, 1.0, 1.0], Rgba::TRANSPARENT)
     } else {
         (
             [
@@ -176,26 +236,39 @@ pub fn look(style: Style, dark: bool, solid: bool, main: bool, shorter: f32) -> 
     let fill = [fill.r, fill.g, fill.b, fill.a];
     let [deep_opacity, inner_opacity, ..] = adapted.blur_opacity;
     let spread = 2.0 * adapted.blur;
-    let (blur, tone) = if solid {
-        ([0.0; 4], [0.0; 9])
+    let blur = if solid {
+        [0.0; 4]
     } else {
-        (
-            [
-                spread * inner_opacity,
-                (spread * deep_opacity).min(ctdesign::LIQUID_GLASS_BLUR_CAP),
-                adapted.blur_distance[0],
-                0.0,
-            ],
-            adapted.tone_delta,
-        )
+        [
+            spread * inner_opacity,
+            (spread * deep_opacity).min(ctdesign::LIQUID_GLASS_BLUR_CAP),
+            adapted.blur_distance[0],
+            0.0,
+        ]
+    };
+    let tone = if solid || placed {
+        [0.0; 9]
+    } else {
+        adapted.tone_delta
+    };
+    let rim_levels = if placed {
+        &TOOLBAR_GROUP_RIMS[usize::from(main)]
+    } else {
+        &set.rim
+    };
+    let outline = if placed {
+        [outline[0] - 1.0, outline[1], outline[2] - 1.0, outline[3]]
+    } else {
+        [0.0; 4]
     };
     let mut values = [0.0; 4 * LOOK_VECTORS];
     let sources = lens
         .iter()
         .chain(&face)
         .chain(&fill)
-        .chain(rim(&set.rim))
+        .chain(rim(rim_levels))
         .chain(&blur)
+        .chain(&outline)
         .chain(&tone);
     for (value, source) in values.iter_mut().zip(sources) {
         *value = *source;
@@ -350,6 +423,7 @@ impl RenderElement<GlesRenderer> for Glass {
             self.shape.curve.rise.into(),
             (self.scale as f32).into(),
             [level.w as f32, level.h as f32].into(),
+            RIM_LAYOUT.into(),
         ];
         let uniforms: [Uniform<'_>; FRAME_UNIFORMS + LOOK_VECTORS] = std::array::from_fn(|index| {
             let value = match frame_values.get(index) {
@@ -385,20 +459,93 @@ mod tests {
             .sum()
     }
 
+    fn faced(look: &Look, color: [f32; 3]) -> [f32; 3] {
+        let [white, black, saturation, max_luma] = look[1];
+        let fill = look[2];
+        let luma = 0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2];
+        let delta = tent(luma * 8.0, look[BLUR + 2..].as_flattened()) / 255.0;
+        std::array::from_fn(|channel| {
+            let saturated = (luma + saturation * (color[channel] - luma)).clamp(0.0, 1.0);
+            let tone = black + (white - black) * saturated * (1.0 - (1.0 - max_luma) * luma);
+            (tone + (fill[channel] - tone) * fill[3] + delta).clamp(0.0, 1.0)
+        })
+    }
+
+    #[test]
+    fn a_dark_toolbar_group_face_read_by_the_shader_is_its_gain_times_the_capture_plus_its_offset()
+    {
+        let tones = [
+            (true, ctdesign::GLASS_TOOLGROUP_TONE_DARK),
+            (false, ctdesign::GLASS_TOOLGROUP_INACTIVE_DARK),
+        ];
+        for style in [Style::Regular, Style::Clear] {
+            for (main, [gain, offset]) in tones {
+                let packed = look(style, true, false, main, 36.0, Some(Place::ToolbarGroup));
+                for level in 0..=255 {
+                    let capture = [level, 255 - level, level / 2].map(|value| value as f32 / 255.0);
+                    for (shown, channel) in faced(&packed, capture).into_iter().zip(capture) {
+                        let expected = gain * channel + offset;
+                        assert!(
+                            (shown - expected).abs() < 1e-4,
+                            "{shown} against {expected}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_dark_key_toolbar_group_rim_adds_39_10_and_6_levels_on_its_first_three_points_weighted_by_sin_to_the_7th()
+     {
+        let depths = [
+            0.5, 1.5, 2.5, 3.5, 0.25, 0.75, 1.25, 1.75, 2.25, 2.75, -0.25, -0.5, -0.75, -1.25,
+        ];
+        for style in [Style::Regular, Style::Clear] {
+            for main in [true, false] {
+                let packed = look(style, true, false, main, 36.0, Some(Place::ToolbarGroup));
+                let (angles, distances) = packed[3..].as_flattened().split_at(24);
+                let (first, second) = distances.split_at(SENT_BINS);
+                for depth in depths {
+                    let distance_bin = (RIM_LAYOUT[1] * -depth + RIM_LAYOUT[2]).max(0.0);
+                    let row = ctdesign::GLASS_TOOLGROUP_RIM_DARK.get(depth.floor() as usize);
+                    let level = match row {
+                        Some(share) if main && depth > 0.0 => share * 255.0,
+                        _ => 0.0,
+                    };
+                    for folded in (0..=90).map(|degrees| degrees as f32) {
+                        let angle_bin = (folded / RIM_LAYOUT[0] - 0.5).clamp(0.0, 11.0);
+                        let shaded = tent(angle_bin, &angles[..12]) * tent(distance_bin, first)
+                            + tent(angle_bin, &angles[12..]) * tent(distance_bin, second);
+                        let expected = level
+                            * folded
+                                .to_radians()
+                                .sin()
+                                .powf(ctdesign::GLASS_TOOLGROUP_RIM_ANGLE_POWER);
+                        assert!(
+                            (shaded - expected).abs() <= 0.6,
+                            "{depth} pt {folded}°: {shaded} against {expected}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn the_packed_rim_read_by_the_shader_tent_equals_the_rim_levels_from_minus_8_to_1_25_points() {
         for style in [Style::Regular, Style::Clear] {
             for dark in [false, true] {
-                let packed = look(style, dark, false, true, 36.0);
+                let packed = look(style, dark, false, true, 36.0, None);
                 let (angles, distances) = packed[3..].as_flattened().split_at(24);
                 let (first, second) = distances.split_at(SENT_BINS);
                 let rim = set(style, dark).rim;
                 for step in 0..=185 {
-                    let distance = FIRST_BIN_START + step as f32 * 0.05;
-                    let distance_bin = ((distance - FIRST_BIN_START) / BIN_POINTS - 0.5).max(0.0);
+                    let distance = RIM_START + step as f32 * 0.05;
+                    let distance_bin = ((distance - RIM_START) / RIM_FINE_STEP - 0.5).max(0.0);
                     for angle in (0..=360).map(|degrees| degrees as f32) {
                         let folded = 90.0 - (angle.rem_euclid(180.0) - 90.0).abs();
-                        let angle_bin = (folded / 7.5 - 0.5).clamp(0.0, 11.0);
+                        let angle_bin = (folded / RIM_ANGLE_BIN - 0.5).clamp(0.0, 11.0);
                         let shaded = tent(angle_bin, &angles[..12]) * tent(distance_bin, first)
                             + tent(angle_bin, &angles[12..]) * tent(distance_bin, second);
                         let expected = rim.levels(distance, angle);
@@ -433,7 +580,8 @@ mod tests {
     fn a_regular_glass_of_160_points_and_more_blurs_at_least_a_level_texel_within_the_blur_taps() {
         for dark in [false, true] {
             for shorter in [160.0, 400.0] {
-                let [inner, deep, ..] = look(Style::Regular, dark, false, true, shorter)[BLUR];
+                let [inner, deep, ..] =
+                    look(Style::Regular, dark, false, true, shorter, None)[BLUR];
                 for scale in [1.0, 2.0] {
                     let level = (1 << halvings_for(inner * scale)) as f32;
                     assert!(inner * scale / level >= 1.0, "{inner} pt at {scale}");

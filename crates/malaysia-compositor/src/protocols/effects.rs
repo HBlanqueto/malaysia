@@ -2,7 +2,7 @@ use limitless::server::effects::limitless_effects_v1::limitless_effects_v1::{
     self, LimitlessEffectsV1,
 };
 use limitless::server::effects::limitless_effects_v1::limitless_glass_effect_v1::{
-    self, LimitlessGlassEffectV1, Style,
+    self, LimitlessGlassEffectV1, Place, Style,
 };
 use limitless::server::effects::limitless_effects_v1::limitless_scroll_edge_effect_v1::{
     self, Edge, LimitlessScrollEdgeEffectV1,
@@ -19,7 +19,7 @@ use smithay::wayland::{Dispatch2, GlobalDispatch2};
 
 use crate::state::State;
 
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 pub const MAX_RECTS: usize = 16;
 
 pub type Rects = [Rectangle<i32, Logical>; MAX_RECTS];
@@ -33,6 +33,7 @@ pub enum Kind {
 #[derive(Clone, Copy, Default)]
 pub struct EffectState {
     pub kind: Option<Kind>,
+    pub place: Option<Place>,
     pub radius: u32,
     pub rects: Rects,
     pub commit: CommitCounter,
@@ -44,7 +45,9 @@ impl Cacheable for EffectState {
     }
 
     fn merge_into(self, into: &mut Self, _dh: &DisplayHandle) {
-        if (self.kind, self.radius, self.rects) != (into.kind, into.radius, into.rects) {
+        if (self.kind, self.place, self.radius, self.rects)
+            != (into.kind, into.place, into.radius, into.rects)
+        {
             *into = EffectState {
                 commit: into.commit,
                 ..self
@@ -194,6 +197,9 @@ impl Dispatch2<LimitlessGlassEffectV1, State> for EffectSurface {
         self.edit(|pending: &mut EffectState| match request {
             limitless_glass_effect_v1::Request::SetStyle { style } => {
                 pending.kind = style.into_result().ok().map(Kind::Glass);
+            }
+            limitless_glass_effect_v1::Request::SetPlace { place } => {
+                pending.place = place.into_result().ok();
             }
             limitless_glass_effect_v1::Request::SetShape { radius, rects } => {
                 pending.radius = radius;
