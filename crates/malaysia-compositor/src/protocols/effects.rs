@@ -1,50 +1,58 @@
 use limitless::server::effects::limitless_effects_v1::limitless_effects_v1::{
     self, LimitlessEffectsV1,
 };
+use limitless::server::effects::limitless_effects_v1::limitless_glass_effect_v1::{
+    self, LimitlessGlassEffectV1,
+};
 use limitless::server::effects::limitless_effects_v1::limitless_visual_effect_v1::{
-    self, BlendingMode, LimitlessVisualEffectV1, Material,
+    self, LimitlessVisualEffectV1, Material,
 };
+use smithay::backend::renderer::utils::CommitCounter;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::reexports::wayland_server::{
-    Client, DataInit, DisplayHandle, New, Resource, WEnum, Weak,
-};
+use smithay::reexports::wayland_server::{Client, DataInit, DisplayHandle, New, Resource, Weak};
 use smithay::utils::{Logical, Rectangle};
-use smithay::wayland::compositor::{Cacheable, with_states};
+use smithay::wayland::compositor::{Cacheable, SurfaceData, with_states};
 use smithay::wayland::{Dispatch2, GlobalDispatch2};
 
 use crate::state::State;
 
 pub const VERSION: u32 = 1;
-pub const MAX_RECTS: usize = 4;
+pub const MAX_RECTS: usize = 16;
 
 pub type Rects = [Rectangle<i32, Logical>; MAX_RECTS];
 
-#[derive(Clone, Copy, Default)]
-struct VisualEffectState {
-    sidebar: bool,
-    within_window: bool,
-    rects: Rects,
+#[derive(Clone, Copy, PartialEq)]
+pub enum Kind {
+    Material(Material),
+    Glass,
 }
 
-impl Cacheable for VisualEffectState {
+#[derive(Clone, Copy, Default)]
+pub struct EffectState {
+    pub kind: Option<Kind>,
+    pub radius: u32,
+    pub rects: Rects,
+    pub commit: CommitCounter,
+}
+
+impl Cacheable for EffectState {
     fn commit(&mut self, _dh: &DisplayHandle) -> Self {
         *self
     }
 
     fn merge_into(self, into: &mut Self, _dh: &DisplayHandle) {
-        *into = self;
+        if (self.kind, self.radius, self.rects) != (into.kind, into.radius, into.rects) {
+            *into = EffectState {
+                commit: into.commit,
+                ..self
+            };
+            into.commit.increment();
+        }
     }
 }
 
-pub fn sidebar_rects(surface: &WlSurface) -> Rects {
-    let state = with_states(surface, |states| {
-        *states.cached_state.get::<VisualEffectState>().current()
-    });
-    if state.sidebar && !state.within_window {
-        state.rects
-    } else {
-        Rects::default()
-    }
+pub fn committed(states: &SurfaceData) -> EffectState {
+    *states.cached_state.get::<EffectState>().current()
 }
 
 fn parsed(bytes: &[u8]) -> Rects {
@@ -62,7 +70,17 @@ fn parsed(bytes: &[u8]) -> Rects {
 
 pub struct EffectsManager;
 
-struct VisualEffect(Weak<WlSurface>);
+struct EffectSurface(Weak<WlSurface>);
+
+impl EffectSurface {
+    fn edit(&self, edit: impl FnOnce(&mut EffectState)) {
+        if let Ok(surface) = self.0.upgrade() {
+            with_states(&surface, |states| {
+                edit(states.cached_state.get::<EffectState>().pending());
+            });
+        }
+    }
+}
 
 struct Ignored;
 
@@ -91,10 +109,10 @@ impl Dispatch2<LimitlessEffectsV1, State> for EffectsManager {
     ) {
         match request {
             limitless_effects_v1::Request::CreateVisualEffect { id, surface } => {
-                data_init.init(id, VisualEffect(surface.downgrade()));
+                data_init.init(id, EffectSurface(surface.downgrade()));
             }
-            limitless_effects_v1::Request::CreateGlassEffect { id, .. } => {
-                data_init.init(id, Ignored);
+            limitless_effects_v1::Request::CreateGlassEffect { id, surface } => {
+                data_init.init(id, EffectSurface(surface.downgrade()));
             }
             limitless_effects_v1::Request::CreateGlassContainer { id } => {
                 data_init.init(id, Ignored);
@@ -107,7 +125,7 @@ impl Dispatch2<LimitlessEffectsV1, State> for EffectsManager {
     }
 }
 
-impl Dispatch2<LimitlessVisualEffectV1, State> for VisualEffect {
+impl Dispatch2<LimitlessVisualEffectV1, State> for EffectSurface {
     fn request(
         &self,
         _state: &mut State,
@@ -117,27 +135,44 @@ impl Dispatch2<LimitlessVisualEffectV1, State> for VisualEffect {
         _dhandle: &DisplayHandle,
         _data_init: &mut DataInit<'_, State>,
     ) {
-        let Ok(surface) = self.0.upgrade() else {
-            return;
-        };
-        with_states(&surface, |states| {
-            let mut cached = states.cached_state.get::<VisualEffectState>();
-            let pending = cached.pending();
-            match request {
-                limitless_visual_effect_v1::Request::SetMaterial { material } => {
-                    pending.sidebar = material == WEnum::Value(Material::Sidebar);
-                }
-                limitless_visual_effect_v1::Request::SetBlendingMode { blending } => {
-                    pending.within_window = blending == WEnum::Value(BlendingMode::WithinWindow);
-                }
-                limitless_visual_effect_v1::Request::SetShape { rects, .. } => {
-                    pending.rects = parsed(&rects);
-                }
-                limitless_visual_effect_v1::Request::Destroy => {
-                    *pending = VisualEffectState::default();
-                }
-                _ => {}
+        self.edit(|pending| match request {
+            limitless_visual_effect_v1::Request::SetMaterial { material } => {
+                pending.kind = material.into_result().ok().map(Kind::Material);
             }
+            limitless_visual_effect_v1::Request::SetShape { radius, rects } => {
+                pending.radius = radius;
+                pending.rects = parsed(&rects);
+            }
+            limitless_visual_effect_v1::Request::Destroy => {
+                *pending = EffectState::default();
+            }
+            _ => {}
+        });
+    }
+}
+
+impl Dispatch2<LimitlessGlassEffectV1, State> for EffectSurface {
+    fn request(
+        &self,
+        _state: &mut State,
+        _client: &Client,
+        _resource: &LimitlessGlassEffectV1,
+        request: limitless_glass_effect_v1::Request,
+        _dhandle: &DisplayHandle,
+        _data_init: &mut DataInit<'_, State>,
+    ) {
+        self.edit(|pending| match request {
+            limitless_glass_effect_v1::Request::SetStyle { .. } => {
+                pending.kind = Some(Kind::Glass);
+            }
+            limitless_glass_effect_v1::Request::SetShape { radius, rects } => {
+                pending.radius = radius;
+                pending.rects = parsed(&rects);
+            }
+            limitless_glass_effect_v1::Request::Destroy => {
+                *pending = EffectState::default();
+            }
+            _ => {}
         });
     }
 }

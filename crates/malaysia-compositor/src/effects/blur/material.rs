@@ -1,4 +1,7 @@
-use ctdesign::Rgba;
+use ctdesign::{MATERIAL, MaterialThickness, Rgba};
+use limitless::server::effects::limitless_effects_v1::limitless_visual_effect_v1::Material as Wire;
+
+use crate::protocols::effects::Kind;
 
 #[derive(Clone, Copy)]
 pub struct Edge {
@@ -29,7 +32,7 @@ pub const STRIP: Material = Material {
     edge: None,
 };
 
-pub const SIDEBAR: [Material; 2] = [
+const SIDEBAR: [Material; 2] = [
     Material {
         blur: ctdesign::MATERIAL_SIDEBAR_BLUR,
         saturation: ctdesign::MATERIAL_SIDEBAR_SATURATION_LIGHT,
@@ -59,3 +62,92 @@ pub const SIDEBAR: [Material; 2] = [
         }),
     },
 ];
+
+const fn veiled(veils: [Rgba; 2], solids: [Rgba; 2], tier: MaterialThickness) -> [Material; 2] {
+    [
+        Material {
+            blur: tier.blur,
+            saturation: 1.0,
+            veil: veils[0],
+            cap: 1.0,
+            floor: 0.0,
+            solid: solids[0],
+            edge: None,
+        },
+        Material {
+            blur: tier.blur,
+            saturation: 1.0,
+            veil: veils[1],
+            cap: 1.0,
+            floor: 0.0,
+            solid: solids[1],
+            edge: None,
+        },
+    ]
+}
+
+const fn at(color: Rgba, tier: MaterialThickness) -> Rgba {
+    Rgba {
+        a: tier.opacity,
+        ..color
+    }
+}
+
+const MENU: [Material; 2] = veiled(
+    [
+        at(ctdesign::MENU_LIGHT.bg, MATERIAL.thick),
+        at(ctdesign::MENU_DARK.bg, MATERIAL.thick),
+    ],
+    [
+        ctdesign::MENU_LIGHT_OPAQUE.bg,
+        ctdesign::MENU_DARK_OPAQUE.bg,
+    ],
+    MATERIAL.thick,
+);
+
+const SHEET: [Material; 2] = veiled(
+    [
+        at(ctdesign::DIALOG_SOLID_LIGHT, MATERIAL.thick),
+        at(ctdesign::DIALOG_SOLID_DARK, MATERIAL.thick),
+    ],
+    [ctdesign::DIALOG_SOLID_LIGHT, ctdesign::DIALOG_SOLID_DARK],
+    MATERIAL.thick,
+);
+
+const HUD: [Material; 2] = veiled(
+    [ctdesign::HUD_BACKGROUND, ctdesign::HUD_BACKGROUND],
+    [ctdesign::HUD_BACKGROUND, ctdesign::HUD_BACKGROUND],
+    MATERIAL.regular,
+);
+
+const TOOL_TIP: [Material; 2] = veiled(
+    [ctdesign::TOOLTIP.bg_light, ctdesign::TOOLTIP.bg_dark],
+    [
+        ctdesign::TOOLTIP.bg_contrast_light,
+        ctdesign::TOOLTIP.bg_contrast_dark,
+    ],
+    MATERIAL.regular,
+);
+
+const GLASS: [Material; 2] = veiled(
+    [
+        ctdesign::TOOLGROUP_BG_LIGHT,
+        at(ctdesign::TOOLGROUP_BG_DARK, MATERIAL.regular),
+    ],
+    [
+        ctdesign::TOOLGROUP_BG_LIGHT_OPAQUE,
+        ctdesign::TOOLGROUP_BG_DARK_OPAQUE,
+    ],
+    MATERIAL.regular,
+);
+
+pub fn material(kind: Kind, dark: bool) -> Material {
+    (match kind {
+        Kind::Material(Wire::Menu | Wire::Popover) => MENU,
+        Kind::Material(Wire::Sheet) => SHEET,
+        Kind::Material(Wire::HudWindow) => HUD,
+        Kind::Material(Wire::ToolTip) => TOOL_TIP,
+        Kind::Material(_) => SIDEBAR,
+        Kind::Glass => GLASS,
+    })[usize::from(dark)]
+}

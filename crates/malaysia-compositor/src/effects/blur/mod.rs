@@ -17,7 +17,7 @@ use super::Shape;
 
 mod material;
 
-pub use material::{Material, SIDEBAR, STRIP};
+pub use material::{Material, STRIP, material};
 
 const REDUCTION: f32 = 8.0;
 

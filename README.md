@@ -13,9 +13,10 @@ the continuous corner of macOS, an outline outside, an inner line inside and
 the macOS shadow, stronger under the main window. A client on
 wlr-layer-shell's Background layer, `malaysia-wallpaper`, is the wallpaper of
 every Desktop; no other program may be the wallpaper. A BarrierKit app that
-asks for it through `limitless_effects_v1` gets macOS's `sidebar` material
-behind that part of its window: the desktop blurred, saturated and veiled,
-the first of the glass tests. Through `limitless_focus_manager_v1` it tells
+asks for it through `limitless_effects_v1` gets a material or a glass behind
+that part of its window, of its bars or of a popup: what is under it blurred
+and veiled, cut to the corner the app gives. Only the `sidebar` material is
+measured on macOS. Through `limitless_focus_manager_v1` it tells
 such an app the average colour of the wallpaper behind its window, so the
 app tints its background as macOS does.
 It runs in two ways:

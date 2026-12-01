@@ -109,6 +109,7 @@ scale of 5/3):
 | 46 | Video wallpapers with `ferricast-player` and VA-API | an MP4, MOV, MKV or WebM loops behind the Desktops, its NV12 frames turned to colour on the GPU with the stream's matrix and range, paced by its clock and the frame callbacks: H.264 at 1080p30 costs 6 to 7 % of a core on the GPU against 47 % in software, and one frame a second while hidden | done |
 | 47 | `limitless_effects_v1`, with the `sidebar` material behind a window | Fushi's sidebar shows the desktop behind it blurred, saturated and veiled as macOS measures it, cut to the window's corner; a window that is not the main one, or one scaled in Expansion or in a thumbnail, gets the material's solid | done |
 | 48 | `limitless_focus_manager_v1` at version 3, with its `wallpaper` event | a BarrierKit window takes the tint of the wallpaper behind it: the compositor averages the wallpaper under each window's frame, from a copy of one texel per 32 points taken at most once a second, and tells the window when that colour changes, as it moves, is resized or the wallpaper changes | done |
+| 49 | `limitless_effects_v1` for every material and for glass effects, on any surface of a window and on its popups | a BarrierKit toolbar's glass capsules show what is under them blurred and veiled, each cut to its own corner; a window that is not the main one, or one in Expansion, gets each region's solid | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -265,20 +266,34 @@ screenshots to `dir`). What only real hardware can prove is marked here as
 
 ## Known gaps
 
-- The material (step 47) is the first of the glass tests. Only `sidebar`
-  with `behind_window` on a window's own surface is drawn: the other
-  materials, `within_window`, the glass objects (lens, rim, specular), the
-  scroll edge, subsurfaces, popups and `ext-background-effect-v1` are not.
-  The effect's own radius is ignored (the window's corner cuts it), at most
-  4 rectangles count where the protocol allows 16, macOS's 5 % colour layer
-  is left out. With `reduce_transparency` or `contrast` in
-  `appearance.domain` nothing blurs: a material and Expansion's strip are
-  their solids, but the sidebar's solid is the one of a window that is not
-  main, where macOS measures 246 and 56, because `ctdesign` has no token
-  for it.
-  The material turns from the solid to the blur when Expansion or the
+- The materials (steps 47 and 49). `limitless_effects_v1` draws a material
+  or a glass behind the regions a surface asks for: a window's own surface,
+  its subsurfaces and its popups, each region cut to its own radius. Only
+  the sidebar is measured on macOS. The menu, popover, sheet, tooltip, HUD
+  and glass rows are put together from existing `ctdesign` tokens (the
+  kind's colour, the opacity and the blur of a `MATERIAL` tier, no
+  saturation) until `material-<kind>` tokens exist. The other eight
+  materials draw the sidebar's row, clear glass is drawn as regular, dark
+  glass is `TOOLGROUP_BG_DARK` at the regular tier's opacity because that
+  token is opaque, and the HUD has no opaque solid.
+  Not drawn: the glass objects (lens, rim, specular, shadow), glass
+  containers and their spacing, the scroll edge, `ext-background-effect-v1`
+  and macOS's 5 % colour layer. A surface holds one effect, so a visual and
+  a glass effect on the same surface replace each other, and an effect with
+  no material or style draws nothing. The blending mode is ignored: a region
+  shows what is directly beneath the surface that asked, so `within_window`
+  on the window's own surface and `behind_window` on a subsurface differ
+  from the protocol. A region with its own radius is not cut to the
+  window's corner. A thumbnail in Expansion's strip shows only the regions
+  of the window's own surface.
+  With `reduce_transparency` or `contrast` in `appearance.domain` nothing
+  blurs: a region and Expansion's strip are their solids, but the sidebar's
+  solid is the one of a window that is not main, where macOS measures 246
+  and 56, because `ctdesign` has no token for it.
+  A region turns from the solid to the blur when Expansion or the
   full-screen growth ends. Any client may ask for it, though the protocol
-  is meant for BarrierKit's. Its cost on the GPU is not measured.
+  is meant for BarrierKit's. Its cost on the GPU is not measured: each
+  region is its own capture of the frame, up to 16 for a surface.
 
 - `malaysia-wallpaper` takes its picture as an argument: there is no
   wallpaper store or Settings yet, and the same picture fills every display
@@ -670,6 +685,17 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   scale, so it loses a few pixels of height the first time its state changes.
 
 ## Not verified
+
+- The materials and the glass (step 49, 2026-11-30), nested on llvmpipe in
+  the box of `vm.sh` at scale 1, light and dark, with BarrierKit `cb88688c`
+  and its `native_glass` switched on in a copy, because BarrierKit does not
+  ask for glass on Linux yet: the capsules of Fushi's toolbar and of the
+  `glass_effect` and `glass_toolbar` examples are blurred and veiled with
+  their own corner on their subsurfaces, turn to their solids in a window
+  that is not main and in Expansion, and the sidebar is unchanged. Not
+  checked: a popup, a sheet and an alert (no client asks for a material on
+  them yet), a fractional scale, a hardware GPU, directly on DRM, the
+  NixOS machine, and every level against a macOS capture.
 
 - The sidebar's edge mask (2026-11-30), nested on llvmpipe with Fushi over
   `Sonoma.heic`: the veil lets 14.8 % through 1 point from the window's

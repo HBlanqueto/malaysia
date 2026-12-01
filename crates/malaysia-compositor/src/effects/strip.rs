@@ -18,7 +18,7 @@ use super::{
     Backdrop, Badge, Clipped, Effects, Lines, Placement, Shadow, blur, material_area, pixels,
     shadow, solid,
 };
-use crate::protocols::effects::{MAX_RECTS, sidebar_rects};
+use crate::protocols::effects::{MAX_RECTS, committed};
 use crate::state::Element;
 use crate::workspaces::desktops::MAX_DESKTOPS;
 
@@ -153,13 +153,16 @@ impl Effects {
             };
             CropRenderElement::from_element(clipped, scale, thumbnail).map(Element::Thumbnail)
         }));
-        let rects = sidebar_rects(surface);
         with_states(surface, |states| {
+            let effect = committed(states);
+            let Some(kind) = effect.kind else {
+                return;
+            };
             let ids = &states
                 .data_map
                 .get_or_insert(|| ThumbnailMaterials(std::array::from_fn(|_| Id::new())))
                 .0;
-            for (rect, id) in rects.into_iter().zip(ids) {
+            for (rect, id) in effect.rects.into_iter().zip(ids) {
                 let Some(area) =
                     material_area(rect, location, desktop_offset, thumbnail, scale, expansion)
                 else {
@@ -169,7 +172,7 @@ impl Effects {
                     id.clone(),
                     area,
                     self.style,
-                    self.sidebar.solid.premultiplied(),
+                    self.material(kind).solid.premultiplied(),
                     Kind::Unspecified,
                 )));
             }

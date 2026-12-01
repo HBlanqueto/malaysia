@@ -15,11 +15,13 @@ use smithay::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, render_elements_from_surface_tree,
 };
 use smithay::backend::renderer::element::utils::CropRenderElement;
-use smithay::backend::renderer::element::{Id, Kind};
+use smithay::backend::renderer::element::{Element as _, Id, Kind};
 use smithay::backend::renderer::gles::{GlesError, GlesPixelProgram, GlesRenderer, GlesTexProgram};
 use smithay::backend::renderer::utils::CommitCounter;
 use smithay::desktop::{PopupManager, Window};
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{FrameExtents, Logical, Physical, Point, Rectangle, Size};
+use smithay::wayland::compositor::{SurfaceData, TraversalAction, with_surface_tree_downward};
 
 pub use badge::Badge;
 pub use blur::Backdrop;
@@ -28,7 +30,7 @@ pub use label::{Name, app_id, with_text};
 pub use lines::Lines;
 pub use shadow::Shadow;
 
-use crate::protocols::effects::{MAX_RECTS, sidebar_rects};
+use crate::protocols::effects::{self, MAX_RECTS};
 use crate::protocols::window_style::corner_radius;
 use crate::state::Element;
 use corner::Curve;
@@ -56,7 +58,7 @@ pub struct Effects {
     badge: GlesPixelProgram,
     blur: Option<blur::Programs>,
     backdrop: Option<blur::Programs>,
-    sidebar: blur::Material,
+    dark: bool,
     curve: Curve,
     gap: Id,
     capsule: Id,
@@ -88,9 +90,21 @@ struct Look {
 struct Drawn {
     lines: Id,
     shadow: Id,
-    materials: [Id; MAX_RECTS],
     commit: CommitCounter,
     look: Option<Look>,
+}
+
+struct Regions {
+    ids: [Id; MAX_RECTS],
+    seen: Option<(CommitCounter, CommitCounter)>,
+    commit: CommitCounter,
+}
+
+struct Cut {
+    window: Option<Shape>,
+    expansion: f64,
+    blurred: bool,
+    commit: CommitCounter,
 }
 
 fn drawn(window: &Window, look: Look) -> RefMut<'_, Drawn> {
@@ -100,7 +114,6 @@ fn drawn(window: &Window, look: Look) -> RefMut<'_, Drawn> {
             RefCell::new(Drawn {
                 lines: Id::new(),
                 shadow: Id::new(),
-                materials: std::array::from_fn(|_| Id::new()),
                 commit: CommitCounter::default(),
                 look: None,
             })
@@ -162,7 +175,7 @@ impl Effects {
             badge: badge::compile(renderer)?,
             backdrop: blur.clone(),
             blur,
-            sidebar: blur::SIDEBAR[0],
+            dark: false,
             curve: Curve::new(ctdesign::CORNER_WINDOW.smoothing),
             gap: Id::new(),
             capsule: Id::new(),
@@ -183,9 +196,13 @@ impl Effects {
             (ctdesign::FRAME_LINES_LIGHT, ctdesign::WINDOW_SHADOW_LIGHT)
         };
         self.strip.ring_color = ring;
-        self.sidebar = blur::SIDEBAR[usize::from(dark)];
+        self.dark = dark;
         self.backdrop = self.blur.clone().filter(|_| !transparency_reduced);
         self.style.increment();
+    }
+
+    fn material(&self, kind: effects::Kind) -> blur::Material {
+        blur::material(kind, self.dark)
     }
 
     fn shape(&self, bounds: Rectangle<i32, Physical>, radius: f32) -> Shape {
@@ -263,18 +280,6 @@ impl Effects {
         let surface = window.toplevel().unwrap().wl_surface();
         let location = (geometry.loc - window.geometry().loc).to_physical_precise_round(scale)
             + desktop_offset;
-        for (popup, popup_offset) in PopupManager::popups_for_surface(surface) {
-            let offset = (window.geometry().loc + popup_offset - popup.geometry().loc)
-                .to_physical_precise_round(scale);
-            frame.extend(render_elements_from_surface_tree::<_, Element>(
-                renderer,
-                popup.wl_surface(),
-                location + offset,
-                scale,
-                1.0,
-                Kind::Unspecified,
-            ));
-        }
         let mut bounds: Rectangle<i32, Physical> = geometry.to_physical_precise_round(scale);
         bounds.loc += desktop_offset;
         bounds.size = bounds.size.to_f64().upscale(expansion).to_i32_round();
@@ -291,6 +296,25 @@ impl Effects {
                 style: self.style,
             },
         );
+        let blurred = main && expansion == 1.0;
+        for (popup, popup_offset) in PopupManager::popups_for_surface(surface) {
+            let offset = (window.geometry().loc + popup_offset - popup.geometry().loc)
+                .to_physical_precise_round(scale);
+            let cut = Cut {
+                window: None,
+                expansion: 1.0,
+                blurred,
+                commit: drawn.commit,
+            };
+            self.push_tree(
+                renderer,
+                popup.wl_surface(),
+                location + offset,
+                &cut,
+                scale,
+                frame,
+            );
+        }
         let (outline, inner_line, window_shadow) = if main {
             (
                 self.lines_scheme.outer,
@@ -333,61 +357,13 @@ impl Effects {
                 self.lines.clone(),
             )));
         }
-        let tree = render_elements_from_surface_tree::<_, WaylandSurfaceRenderElement<_>>(
-            renderer,
-            surface,
-            location,
-            scale,
-            1.0,
-            Kind::Unspecified,
-        );
-        frame.extend(tree.into_iter().map(|surface| {
-            Element::Clipped(Clipped {
-                surface,
-                shape,
-                origin: shape.bounds.loc,
-                factor: expansion,
-                program: self.clip.clone(),
-            })
-        }));
-        let blurred = main && expansion == 1.0;
-        for (rect, id) in sidebar_rects(surface).into_iter().zip(&drawn.materials) {
-            let Some(area) = material_area(
-                rect,
-                location,
-                shape.bounds.loc,
-                shape.bounds,
-                scale,
-                expansion,
-            ) else {
-                continue;
-            };
-            frame.extend(match (&self.backdrop, blurred) {
-                (Some(programs), true) => Some(Element::Backdrop(Backdrop {
-                    id: id.clone(),
-                    commit: drawn.commit,
-                    area,
-                    capacity: Size::from((stepped(area.size.w), stepped(area.size.h))),
-                    shape,
-                    material: self.sidebar,
-                    scale,
-                    programs: programs.clone(),
-                })),
-                _ => {
-                    let mut veil = Badge::new(
-                        id.clone(),
-                        shape,
-                        self.sidebar.solid.premultiplied(),
-                        ctdesign::Rgba::TRANSPARENT.premultiplied(),
-                        0.0,
-                        0.0,
-                        self.badge.clone(),
-                    );
-                    veil.commit = drawn.commit;
-                    CropRenderElement::from_element(veil, scale, area).map(Element::Veil)
-                }
-            });
-        }
+        let cut = Cut {
+            window: Some(shape),
+            expansion,
+            blurred,
+            commit: drawn.commit,
+        };
+        self.push_tree(renderer, surface, location, &cut, scale, frame);
         if square {
             return;
         }
@@ -401,6 +377,120 @@ impl Effects {
             ctdesign::WINDOW_SHADOW_SPREAD * shadow_scale as f32,
             self.shadow.clone(),
         )));
+    }
+
+    fn push_tree(
+        &self,
+        renderer: &mut GlesRenderer,
+        root: &WlSurface,
+        location: Point<i32, Physical>,
+        cut: &Cut,
+        scale: f64,
+        frame: &mut Vec<Element>,
+    ) {
+        let mut tree = render_elements_from_surface_tree::<_, WaylandSurfaceRenderElement<_>>(
+            renderer,
+            root,
+            location,
+            scale,
+            1.0,
+            Kind::Unspecified,
+        )
+        .into_iter()
+        .peekable();
+        with_surface_tree_downward(
+            root,
+            (),
+            |_, _, _| TraversalAction::DoChildren(()),
+            |surface, states, _| {
+                let Some(element) =
+                    tree.next_if(|element| element.id() == &Id::from_wayland_resource(surface))
+                else {
+                    return;
+                };
+                let geometry = element.geometry(scale.into());
+                frame.push(match cut.window {
+                    Some(shape) => Element::Clipped(Clipped {
+                        surface: element,
+                        shape,
+                        origin: shape.bounds.loc,
+                        factor: cut.expansion,
+                        program: self.clip.clone(),
+                    }),
+                    None => Element::Surface(element),
+                });
+                self.push_regions(states, geometry, cut, scale, frame);
+            },
+            |_, _, _| true,
+        );
+    }
+
+    fn push_regions(
+        &self,
+        states: &SurfaceData,
+        surface: Rectangle<i32, Physical>,
+        cut: &Cut,
+        scale: f64,
+        frame: &mut Vec<Element>,
+    ) {
+        let effect = effects::committed(states);
+        let Some(kind) = effect.kind else {
+            return;
+        };
+        let mut regions = states
+            .data_map
+            .get_or_insert(|| {
+                RefCell::new(Regions {
+                    ids: std::array::from_fn(|_| Id::new()),
+                    seen: None,
+                    commit: CommitCounter::default(),
+                })
+            })
+            .borrow_mut();
+        let seen = Some((effect.commit, cut.commit));
+        if regions.seen != seen {
+            regions.seen = seen;
+            regions.commit.increment();
+        }
+        let material = self.material(kind);
+        let (origin, clip) = cut.window.map_or((surface.loc, surface), |window| {
+            (window.bounds.loc, window.bounds)
+        });
+        for (rect, id) in effect.rects.into_iter().zip(&regions.ids) {
+            let Some(area) = material_area(rect, surface.loc, origin, clip, scale, cut.expansion)
+            else {
+                continue;
+            };
+            let shape = match cut.window {
+                Some(window) if effect.radius == 0 => window,
+                _ => self.shape(area, effect.radius as f32 * (scale * cut.expansion) as f32),
+            };
+            frame.extend(match (&self.backdrop, cut.blurred) {
+                (Some(programs), true) => Some(Element::Backdrop(Backdrop {
+                    id: id.clone(),
+                    commit: regions.commit,
+                    area,
+                    capacity: Size::from((stepped(area.size.w), stepped(area.size.h))),
+                    shape,
+                    material,
+                    scale,
+                    programs: programs.clone(),
+                })),
+                _ => {
+                    let mut veil = Badge::new(
+                        id.clone(),
+                        shape,
+                        material.solid.premultiplied(),
+                        ctdesign::Rgba::TRANSPARENT.premultiplied(),
+                        0.0,
+                        0.0,
+                        self.badge.clone(),
+                    );
+                    veil.commit = regions.commit;
+                    CropRenderElement::from_element(veil, scale, area).map(Element::Veil)
+                }
+            });
+        }
     }
 }
 
