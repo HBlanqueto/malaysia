@@ -37,6 +37,7 @@ use crate::effects::{
 };
 use crate::wallpaper::tint::Sample;
 use crate::wallpaper::{send_wallpaper_frames, update_wallpaper_scanout, wallpapers};
+use crate::windows::sheet::main_window;
 use crate::workspaces::desktops::{MAX_DESKTOPS, Slide, desktop_x, gap, gap_x, stride};
 use crate::workspaces::expansion::strip::{Hit, add_centre, close_centre, pill, split_shares};
 use crate::workspaces::expansion::{Expansion, Lifted, of_app};
@@ -98,6 +99,8 @@ pub fn elements(
         let slot = index + usize::from(vacated.is_some_and(|vacated| index >= vacated));
         desktop_x(slot, position, stride)
     };
+    let top = desktops[current].elements().next_back();
+    let sheeted_main = main_window(&desktops[current]);
     let output_geometry = desktops[current].output_geometry(output);
     let lifted = output_geometry
         .and_then(|geometry| expansion.lifted(desktops, geometry.size.to_f64(), pointer));
@@ -108,7 +111,7 @@ pub fn elements(
         drawn: (top_left, factor),
     }) = lifted
     {
-        let main = desktops[current].elements().next_back() == Some(window);
+        let main = Some(window) == top || Some(window) == sheeted_main;
         effects.push_window(
             renderer,
             window,
@@ -198,7 +201,7 @@ pub fn elements(
             let Some(geometry) = desktop.element_geometry(window) else {
                 continue;
             };
-            let main = index == current && desktop.elements().next_back() == Some(window);
+            let main = index == current && (Some(window) == top || Some(window) == sheeted_main);
             let (geometry, factor) = match grown {
                 Some(growth) => cover(growth.drawn(geometry.to_f64()), geometry.size),
                 None => {
@@ -238,7 +241,7 @@ pub fn elements(
             {
                 let mut tiles_apart = tiles_apart.to_f64().to_physical(scale);
                 tiles_apart.loc.x += f64::from(strip_x);
-                let active = desktop.elements().next_back() == Some(left);
+                let active = main_window(desktop) == Some(left);
                 effects.push_split_handle(tiles_apart, active, scale, frame);
             }
             let area = Rectangle::new((strip_x, 0).into(), (width, height).into());

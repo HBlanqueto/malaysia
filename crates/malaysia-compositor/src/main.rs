@@ -33,6 +33,7 @@ use smithay::wayland::fractional_scale::FractionalScaleManagerState;
 use smithay::wayland::selection::data_device::DataDeviceState;
 use smithay::wayland::shell::wlr_layer::WlrLayerShellState;
 use smithay::wayland::shell::xdg::XdgShellState;
+use smithay::wayland::shell::xdg::dialog::XdgDialogState;
 use smithay::wayland::shm::ShmState;
 use smithay::wayland::socket::ListeningSocketSource;
 use smithay::wayland::viewporter::ViewporterState;
@@ -130,6 +131,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     FractionalScaleManagerState::new::<State>(&display_handle);
     ViewporterState::new::<State>(&display_handle);
+    XdgDialogState::new::<State>(&display_handle);
     display_handle.create_global::<State, LimitlessWindowStyleV1, _>(
         protocols::window_style::VERSION,
         WindowStyle,

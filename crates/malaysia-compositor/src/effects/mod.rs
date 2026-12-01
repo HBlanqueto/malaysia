@@ -37,6 +37,7 @@ use crate::protocols::effects::{self, MAX_RECTS};
 use crate::protocols::window_style::corner_radius;
 use crate::state::Element;
 use crate::windows::popover::appearing;
+use crate::windows::sheet::sheet_parent;
 use corner::Curve;
 use label::Labels;
 use strip::Chrome;
@@ -84,11 +85,17 @@ pub struct Shape {
     curve: Curve,
 }
 
+const SHEET_SHADOW: [ctdesign::BoxShadow; 2] = [
+    ctdesign::GLASS_SHEET_LIGHT_SHADOW,
+    ctdesign::GLASS_SHEET_DARK_SHADOW,
+];
+
 #[derive(Clone, Copy, PartialEq)]
 struct Look {
     size: Size<i32, Physical>,
     radius: f32,
     main: bool,
+    sheet: bool,
     expansion: f64,
     style: CommitCounter,
 }
@@ -323,12 +330,14 @@ impl Effects {
         let radius = if square { 0.0 } else { corner_radius(surface) };
         let shape = self.shape(bounds, radius * (scale * expansion) as f32);
         let width = pixels(f64::from(ctdesign::FRAME_LINE_WIDTH), scale);
+        let sheet = sheet_parent(window).is_some();
         let drawn = drawn(
             window,
             Look {
                 size: shape.bounds.size,
                 radius: shape.radius,
                 main,
+                sheet,
                 expansion,
                 style: self.style,
             },
@@ -359,7 +368,7 @@ impl Effects {
                 frame,
             );
         }
-        let (outline, inner_line, window_shadow) = if main {
+        let (outline, inner_line, mut window_shadow) = if main {
             (
                 self.lines_scheme.outer,
                 self.lines_scheme.inner,
@@ -372,6 +381,9 @@ impl Effects {
                 self.shadow_scheme.inactive,
             )
         };
+        if sheet {
+            window_shadow = SHEET_SHADOW[usize::from(self.dark)];
+        }
         match title {
             Some(Title::Centred) => self.push_title(renderer, surface, shape.bounds, scale, frame),
             Some(Title::Below) => self.push_caption(renderer, window, shape.bounds, scale, frame),

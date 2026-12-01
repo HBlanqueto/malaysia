@@ -18,6 +18,7 @@ use smithay::reexports::wayland_server::protocol::{
 use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Serial, Size};
 
 use crate::state::{Backend, State};
+use crate::windows::sheet::main_window;
 use crate::windows::tiling::Tile;
 use crate::workspaces::desktops::{Direction, send_changed_state};
 use crate::workspaces::full_screen::nth_desktop;
@@ -391,6 +392,9 @@ impl State {
     pub fn focus_window(&mut self, window: &Window, serial: Serial) {
         let desktop = &mut self.desktops[self.current_desktop];
         desktop.raise_element(window, true);
+        if let Some(main) = main_window(desktop) {
+            main.set_activated(true);
+        }
         for window in desktop.elements() {
             send_changed_state(window);
         }

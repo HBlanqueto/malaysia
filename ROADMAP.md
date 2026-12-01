@@ -117,6 +117,7 @@ scale of 5/3):
 | 54 | A popover appears: a spring for each popup that asks for the `popover` material (step 53, the large glass, is under «After this stage») | Fushi's Edit Tags popover grows from its button with macOS's spring, its opacity following its size; a menu still appears whole at once | done |
 | 56 | Drag and drop between clients: Smithay's drag grab, started from the click that the client names in `wl_data_device.start_drag`, and the drag icon | a folder dragged in Fushi carries its icon under the pointer and is dropped on another folder; Escape, a release outside every window, a Desktop switch or Expansion cancel the drag | done |
 | 57 | `limitless_effects_v1` at version 2: a glass says which place it is, and the `inspector` material, on BarrierKit `3993d9fa` | in dark, Fushi's toolbar capsules take Finder's own toolbar look: darker than the generic glass, a bright rim only along the top and bottom, a dark outline at the ends, and flat with only an outline when the window is not main; its preview pane is the inspector material | done |
+| 58 | `xdg_wm_dialog_v1`: a child window that says it is modal is a sheet | Fushi's Go to Folder sheet has the sheet's own soft shadow, and the window under it keeps the look of the main window, its title, its bars and its shadow, instead of going grey | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -305,8 +306,7 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   With Reduce Transparency the strip is the window's background colour,
   opaque, in every window; macOS also draws a hairline under the toolbar
   then, which is not drawn. In a window that is not main the strip stays
-  as in the main one, so a window under its sheet keeps its bars; macOS's
-  look there is not measured. In Expansion nothing is drawn for it and what
+  as in the main one; macOS's look there is not measured. In Expansion nothing is drawn for it and what
   is under the bar shows sharp. A bar that crosses a sidebar's
   material would tone it too. The blur keeps one width, where macOS's goes
   from 4.0 at the top to 3.3 at the edge, and the path bar's pocket is
@@ -360,6 +360,18 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   macOS: the reference blurs the last point inside the edge and this does
   not; a glass has no shadow; while a popover grows or Expansion is open a
   glass is the flat veil of step 49.
+- Sheets (step 58). A child window with the modal hint of `xdg-dialog-v1`
+  is a sheet: its shadow is `ctdesign`'s sheet shadow, a Gaussian of 7.5
+  points moved down 7, in place of the window's, and while it is the
+  topmost window its parent stays the main window for the compositor, with
+  its shadow, its frame lines and its live materials, and for the app,
+  which is told it is still active. The keyboard stays with the sheet. An
+  alert is a sheet here, with the sheet's shadow and the window's corner,
+  until BarrierKit says which it is. A sheet is not kept above its parent:
+  a click on the parent raises it over its sheet. The tiling and full
+  screen keys act on the sheet, and Expansion shows it as a window of its
+  own. A GTK or Qt dialog that is modal and has a parent gets the sheet's
+  shadow too.
 - The toolbar place (step 57). A glass that says it is a `toolbar_group`
   is drawn, in dark, with Finder's toolbar look in place of the generic
   one: its face is a gain and an offset on what it captures, 0.46 c + 32
@@ -807,6 +819,27 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   Desktop switch with two Desktops, a drag with no data source, the icon
   on the direct backend, where it is drawn in the frame and never on a
   plane, a second `start_drag` with the same click, and a scale above 1.
+
+- Sheets (step 58, 2026-12-01), nested on llvmpipe in the box of `vm.sh`
+  at scale 1 with Fushi: the app's trace shows the modal hint sent and the
+  parent told it is active again; with the Go to Folder sheet or the Empty
+  Trash alert up, the pixels outside the parent's frame equal those of the
+  window alone and its title, bars and toolbar glass keep the main look;
+  under the sheet's bottom edge in light the shadow is 0.167, 0.103 and
+  0.029 at 2, 8 and 16 points, where the token gives 0.161, 0.099 and
+  0.027, and in dark it equals the token within one level of a ground of
+  27; after the sheet closes the window is the same but for 4 pixels of
+  1 level; scenes with no sheet are the same bytes as before. Not checked:
+  a sheet opened from a menu, whose grab may still hold the keyboard, so
+  that the parent is drawn main but not told it is active until the next
+  click; whether the parent draws one frame as not active when the sheet
+  opens; another window between a sheet and its parent; a sheet over a
+  tiled or full screen parent; a GTK or Qt modal dialog and the order of
+  its requests; a sheet of a sheet, where only the last parent is main; a
+  hint that changes on a mapped window; a sheet whose parent is on another
+  Desktop; the shadow beside a sheet and on a brighter ground in dark; a
+  scale above 1; a window that is active but does not hold the keyboard,
+  inside BarrierKit.
 
 - The toolbar place and the inspector material (step 57, 2026-12-01),
   nested on llvmpipe in the box of `vm.sh` at scale 1, with BarrierKit's

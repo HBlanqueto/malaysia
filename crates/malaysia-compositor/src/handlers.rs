@@ -28,6 +28,7 @@ use smithay::wayland::selection::SelectionHandler;
 use smithay::wayland::selection::data_device::{
     DataDeviceHandler, DataDeviceState, WaylandDndGrabHandler, set_data_device_focus,
 };
+use smithay::wayland::shell::xdg::dialog::{ToplevelDialogHint, XdgDialogHandler};
 use smithay::wayland::shell::xdg::{
     PopupSurface, PositionerState, ToplevelSurface, XDG_POPUP_ROLE, XdgShellHandler, XdgShellState,
 };
@@ -407,6 +408,25 @@ impl DndGrabHandler for State {
 
     fn cancelled(&mut self, _seat: Seat<Self>, _location: Point<f64, Logical>) {
         self.dnd_icon = None;
+        self.needs_redraw = true;
+    }
+}
+
+impl XdgDialogHandler for State {
+    fn dialog_hint_changed(&mut self, toplevel: ToplevelSurface, _hint: ToplevelDialogHint) {
+        let holds_focus = self
+            .seat
+            .get_keyboard()
+            .unwrap()
+            .current_focus()
+            .is_some_and(|focus| focus == *toplevel.wl_surface());
+        let window = self.desktops[self.current_desktop]
+            .elements()
+            .find(|window| window.toplevel() == Some(&toplevel))
+            .cloned();
+        if let Some(window) = window.filter(|_| holds_focus) {
+            self.focus_window(&window, SERIAL_COUNTER.next_serial());
+        }
         self.needs_redraw = true;
     }
 }
