@@ -33,7 +33,7 @@ use smithay::wayland::shm::ShmState;
 use crate::backend::drm::Drm;
 use crate::backend::winit::Winit;
 use crate::effects::{
-    Backdrop, Badge, Clipped, Effects, Lines, Name, Placement, Shadow, Title, round_edges,
+    Backdrop, Badge, Clipped, Effects, Glass, Lines, Name, Placement, Shadow, Title, round_edges,
 };
 use crate::wallpaper::tint::Sample;
 use crate::wallpaper::{send_wallpaper_frames, update_wallpaper_scanout, wallpapers};
@@ -56,6 +56,7 @@ render_elements! {
     Badge=Badge,
     Veil=CropRenderElement<Badge>,
     Backdrop=Backdrop,
+    Glass=Glass,
     Text=CropRenderElement<TextureRenderElement<GlesTexture>>,
     Rescaled=RescaleRenderElement<WaylandSurfaceRenderElement<GlesRenderer>>,
 }

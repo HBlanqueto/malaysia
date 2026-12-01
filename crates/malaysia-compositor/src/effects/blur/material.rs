@@ -326,7 +326,7 @@ pub fn material(kind: Kind, dark: bool) -> Material {
         Kind::Material(Wire::HudWindow) => HUD_WINDOW,
         Kind::Material(Wire::ToolTip) => TOOL_TIP,
         Kind::Material(_) => SIDEBAR,
-        Kind::Glass => GLASS,
+        Kind::Glass(_) => GLASS,
     })[usize::from(dark)]
 }
 

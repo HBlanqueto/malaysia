@@ -26,6 +26,7 @@ use smithay::wayland::compositor::{SurfaceData, TraversalAction, with_surface_tr
 
 pub use badge::Badge;
 pub use blur::Backdrop;
+pub use blur::glass::Glass;
 use clip::scaled_about;
 pub use clip::{Clipped, round_edges};
 pub use label::{Name, app_id, with_text};
@@ -61,6 +62,7 @@ pub struct Effects {
     badge: GlesPixelProgram,
     blur: Option<blur::Programs>,
     backdrop: Option<blur::Programs>,
+    glass: Option<GlesTexProgram>,
     dark: bool,
     transparency_reduced: bool,
     curve: Curve,
@@ -111,6 +113,7 @@ struct Cut {
     grown_from: Option<Point<i32, Physical>>,
     opacity: f32,
     blurred: bool,
+    main: bool,
     commit: CommitCounter,
 }
 
@@ -139,6 +142,28 @@ fn pixels(points: f64, scale: f64) -> i32 {
 
 const CAPACITY_STEP: i32 = 256;
 
+fn placed(
+    rect: Rectangle<i32, Logical>,
+    surface: Point<i32, Physical>,
+    origin: Point<i32, Physical>,
+    scale: f64,
+    expansion: f64,
+) -> Rectangle<i32, Physical> {
+    let origin = origin.to_f64();
+    let loc = surface.to_f64() + rect.loc.to_f64().to_physical(scale);
+    round_edges(Rectangle::new(
+        origin + (loc - origin).upscale(expansion),
+        rect.size.to_f64().to_physical(scale).upscale(expansion),
+    ))
+}
+
+fn clipped(
+    area: Rectangle<i32, Physical>,
+    clip: Rectangle<i32, Physical>,
+) -> Option<Rectangle<i32, Physical>> {
+    area.intersection(clip).filter(|area| !area.is_empty())
+}
+
 fn material_area(
     rect: Rectangle<i32, Logical>,
     surface: Point<i32, Physical>,
@@ -147,15 +172,7 @@ fn material_area(
     scale: f64,
     expansion: f64,
 ) -> Option<Rectangle<i32, Physical>> {
-    let origin = origin.to_f64();
-    let loc = surface.to_f64() + rect.loc.to_f64().to_physical(scale);
-    let scaled = Rectangle::new(
-        origin + (loc - origin).upscale(expansion),
-        rect.size.to_f64().to_physical(scale).upscale(expansion),
-    );
-    round_edges(scaled)
-        .intersection(clip)
-        .filter(|area| !area.is_empty())
+    clipped(placed(rect, surface, origin, scale, expansion), clip)
 }
 
 fn stepped(length: i32) -> i32 {
@@ -191,6 +208,7 @@ impl Effects {
             shadow: shadow::compile(renderer)?,
             badge: badge::compile(renderer)?,
             backdrop: blur.clone(),
+            glass: blur::glass::compile(renderer),
             blur,
             dark: false,
             transparency_reduced: false,
@@ -329,6 +347,7 @@ impl Effects {
                 }),
                 opacity: factor.clamp(0.0, 1.0) as f32,
                 blurred: blurred && factor >= 1.0,
+                main,
                 commit: drawn.commit,
             };
             self.push_tree(
@@ -388,6 +407,7 @@ impl Effects {
             grown_from: None,
             opacity: 1.0,
             blurred,
+            main,
             commit: drawn.commit,
         };
         self.push_tree(renderer, surface, location, &cut, scale, frame);
@@ -507,11 +527,52 @@ impl Effects {
                 Some(blur::POCKET[usize::from(self.dark)]),
                 0,
                 cut.expansion == 1.0,
+                None,
             )
         });
-        let rects = effect.rects.into_iter().zip(&regions.ids);
-        let effects = rects.map(|(rect, id)| (rect, id, material, effect.radius, cut.blurred));
-        for (rect, id, material, radius, blurs) in effects.chain(strips) {
+        let style = match effect.kind {
+            Some(effects::Kind::Glass(style)) => Some(style),
+            _ => None,
+        };
+        let rects = effect
+            .rects
+            .into_iter()
+            .zip(&regions.ids)
+            .filter(|(rect, _)| !rect.is_empty());
+        let effects =
+            rects.map(|(rect, id)| (rect, id, material, effect.radius, cut.blurred, style));
+        for (rect, id, material, radius, blurs, style) in effects.chain(strips) {
+            let shorter = rect.size.w.min(rect.size.h) as f32;
+            let glass = style
+                .filter(|_| cut.expansion == 1.0 && blur::glass::unblurred(shorter))
+                .zip(self.glass.as_ref());
+            if let Some((style, program)) = glass {
+                let shape = self.shape(
+                    placed(rect, surface.loc, origin, scale, 1.0),
+                    radius as f32 * scale as f32,
+                );
+                let outset = blur::glass::outset(scale);
+                let outsets = FrameExtents::new(outset, outset, outset, outset);
+                frame.extend(clipped(shape.bounds + outsets, clip).map(|area| {
+                    Element::Glass(Glass {
+                        id: id.clone(),
+                        commit: regions.commit,
+                        area,
+                        capacity: Size::from((stepped(area.size.w), stepped(area.size.h))),
+                        shape,
+                        scale,
+                        look: blur::glass::look(
+                            style,
+                            self.dark,
+                            self.transparency_reduced,
+                            cut.main,
+                            shorter,
+                        ),
+                        program: program.clone(),
+                    })
+                }));
+                continue;
+            }
             let (Some(material), Some(area)) = (
                 material,
                 material_area(rect, surface.loc, origin, clip, scale, cut.expansion),

@@ -15,6 +15,7 @@ use smithay::utils::{Buffer, Physical, Point, Rectangle, Scale, Size, Transform}
 
 use super::Shape;
 
+pub mod glass;
 mod material;
 
 pub use material::{Material, POCKET, STRIP, material};
@@ -127,6 +128,49 @@ fn on_framebuffer(
         transform.transform_rect_in(visible, &size),
         transform.transform_rect_in(dst, &size),
     ))
+}
+
+fn sampled(
+    frame: &GlesFrame<'_, '_>,
+    visible: Rectangle<i32, Physical>,
+    whole: Rectangle<i32, Physical>,
+    texels: Size<i32, Buffer>,
+    (across, down): (f64, f64),
+    shape: Point<i32, Physical>,
+) -> (Rectangle<f64, Buffer>, [[f32; 2]; 3]) {
+    let src = Rectangle::new(
+        (
+            f64::from(whole.loc.x - visible.loc.x) * across,
+            f64::from(whole.loc.y - visible.loc.y) * down,
+        )
+            .into(),
+        (
+            f64::from(whole.size.w) * across,
+            f64::from(whole.size.h) * down,
+        )
+            .into(),
+    );
+    let transform = frame.transformation();
+    let framebuffer = transform.transform_size(frame.output_size()).to_f64();
+    let in_frame = |x: i32, y: i32| {
+        let on_framebuffer =
+            visible.loc.to_f64() + Point::from((f64::from(x) / across, f64::from(y) / down));
+        transform
+            .invert()
+            .transform_point_in(on_framebuffer, &framebuffer)
+            - shape.to_f64()
+    };
+    let origin = in_frame(0, 0);
+    let frame_across = in_frame(texels.w, 0) - origin;
+    let frame_down = in_frame(0, texels.h) - origin;
+    (
+        src,
+        [
+            [origin.x as f32, origin.y as f32],
+            [frame_across.x as f32, frame_across.y as f32],
+            [frame_down.x as f32, frame_down.y as f32],
+        ],
+    )
 }
 
 fn texel(texture: &GlesTexture) -> [f32; 2] {
@@ -294,32 +338,15 @@ impl RenderElement<GlesRenderer> for Backdrop {
         let blurred = reduced(visible.size, textures.levels.len());
         let across = f64::from(blurred.w) / f64::from(visible.size.w);
         let down = f64::from(blurred.h) / f64::from(visible.size.h);
-        let src = Rectangle::new(
-            (
-                f64::from(whole.loc.x - visible.loc.x) * across,
-                f64::from(whole.loc.y - visible.loc.y) * down,
-            )
-                .into(),
-            (
-                f64::from(whole.size.w) * across,
-                f64::from(whole.size.h) * down,
-            )
-                .into(),
+        let (src, [origin, frame_across, frame_down]) = sampled(
+            frame,
+            visible,
+            whole,
+            smallest.size(),
+            (across, down),
+            self.shape.bounds.loc,
         );
         let transform = frame.transformation();
-        let framebuffer = transform.transform_size(frame.output_size()).to_f64();
-        let texels = smallest.size();
-        let in_frame = |x: i32, y: i32| {
-            let on_framebuffer =
-                visible.loc.to_f64() + Point::from((f64::from(x) / across, f64::from(y) / down));
-            transform
-                .invert()
-                .transform_point_in(on_framebuffer, &framebuffer)
-                - self.shape.bounds.loc.to_f64()
-        };
-        let origin = in_frame(0, 0);
-        let frame_across = in_frame(texels.w, 0) - origin;
-        let frame_down = in_frame(0, texels.h) - origin;
         let material = &self.material;
         let size = self.shape.bounds.size;
         let scale = self.scale as f32;
@@ -348,12 +375,9 @@ impl RenderElement<GlesRenderer> for Backdrop {
                 Uniform::new("veil", material.veil.premultiplied()),
                 Uniform::new("cap", material.cap),
                 Uniform::new("floor_level", material.floor),
-                Uniform::new("frame_origin", [origin.x as f32, origin.y as f32]),
-                Uniform::new(
-                    "frame_across",
-                    [frame_across.x as f32, frame_across.y as f32],
-                ),
-                Uniform::new("frame_down", [frame_down.x as f32, frame_down.y as f32]),
+                Uniform::new("frame_origin", origin),
+                Uniform::new("frame_across", frame_across),
+                Uniform::new("frame_down", frame_down),
                 Uniform::new("frame_size", [size.w as f32, size.h as f32]),
                 Uniform::new("radius", self.shape.radius),
                 Uniform::new("curve", self.shape.curve.bezier),

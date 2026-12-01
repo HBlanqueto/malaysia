@@ -2,7 +2,7 @@ use limitless::server::effects::limitless_effects_v1::limitless_effects_v1::{
     self, LimitlessEffectsV1,
 };
 use limitless::server::effects::limitless_effects_v1::limitless_glass_effect_v1::{
-    self, LimitlessGlassEffectV1,
+    self, LimitlessGlassEffectV1, Style,
 };
 use limitless::server::effects::limitless_effects_v1::limitless_scroll_edge_effect_v1::{
     self, Edge, LimitlessScrollEdgeEffectV1,
@@ -27,7 +27,7 @@ pub type Rects = [Rectangle<i32, Logical>; MAX_RECTS];
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
     Material(Material),
-    Glass,
+    Glass(Style),
 }
 
 #[derive(Clone, Copy, Default)]
@@ -192,8 +192,8 @@ impl Dispatch2<LimitlessGlassEffectV1, State> for EffectSurface {
         _data_init: &mut DataInit<'_, State>,
     ) {
         self.edit(|pending: &mut EffectState| match request {
-            limitless_glass_effect_v1::Request::SetStyle { .. } => {
-                pending.kind = Some(Kind::Glass);
+            limitless_glass_effect_v1::Request::SetStyle { style } => {
+                pending.kind = style.into_result().ok().map(Kind::Glass);
             }
             limitless_glass_effect_v1::Request::SetShape { radius, rects } => {
                 pending.radius = radius;
