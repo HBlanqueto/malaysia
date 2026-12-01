@@ -21,7 +21,10 @@ pub struct Material {
     pub solid: Rgba,
     pub reduced: Rgba,
     pub edge: Option<Edge>,
+    pub halvings: usize,
 }
+
+const HALVINGS: usize = 3;
 
 pub const STRIP: Material = Material {
     blur: ctdesign::SPACES_STRIP_BLUR,
@@ -32,6 +35,7 @@ pub const STRIP: Material = Material {
     solid: ctdesign::SPACES_STRIP_TINT,
     reduced: ctdesign::SPACES_STRIP_TINT,
     edge: None,
+    halvings: HALVINGS,
 };
 
 const SIDEBAR: [Material; 2] = [
@@ -49,6 +53,7 @@ const SIDEBAR: [Material; 2] = [
             far: ctdesign::MATERIAL_SIDEBAR_EDGE_FAR_LIGHT,
             far_reach: ctdesign::MATERIAL_SIDEBAR_EDGE_FAR_REACH,
         }),
+        halvings: HALVINGS,
     },
     Material {
         blur: ctdesign::MATERIAL_SIDEBAR_BLUR,
@@ -64,6 +69,7 @@ const SIDEBAR: [Material; 2] = [
             far: ctdesign::MATERIAL_SIDEBAR_EDGE_FAR_DARK,
             far_reach: ctdesign::MATERIAL_SIDEBAR_EDGE_FAR_REACH,
         }),
+        halvings: HALVINGS,
     },
 ];
 
@@ -83,6 +89,7 @@ const fn veiled(
             solid: solids[0],
             reduced: reduced[0],
             edge: None,
+            halvings: HALVINGS,
         },
         Material {
             blur: tier.blur,
@@ -93,6 +100,7 @@ const fn veiled(
             solid: solids[1],
             reduced: reduced[1],
             edge: None,
+            halvings: HALVINGS,
         },
     ]
 }
@@ -171,6 +179,40 @@ const GLASS: [Material; 2] = veiled(
     MATERIAL.regular,
 );
 
+const fn pocket(scale: f32, offset: f32, reduced: Rgba) -> Material {
+    let opacity = 1.0 - scale;
+    let level = offset / opacity;
+    Material {
+        blur: ctdesign::SCROLL_POCKET_BLUR,
+        saturation: 1.0,
+        veil: Rgba {
+            r: level,
+            g: level,
+            b: level,
+            a: opacity,
+        },
+        cap: 1.0,
+        floor: 0.0,
+        solid: Rgba::TRANSPARENT,
+        reduced,
+        edge: None,
+        halvings: 1,
+    }
+}
+
+pub const POCKET: [Material; 2] = [
+    pocket(
+        ctdesign::SCROLL_POCKET_SCALE_LIGHT,
+        ctdesign::SCROLL_POCKET_OFFSET_LIGHT,
+        ctdesign::BG_WINDOW_LIGHT,
+    ),
+    pocket(
+        ctdesign::SCROLL_POCKET_SCALE_DARK,
+        ctdesign::SCROLL_POCKET_OFFSET_DARK,
+        ctdesign::BG_WINDOW_DARK,
+    ),
+];
+
 impl Material {
     pub const fn flat(&self, transparency_reduced: bool) -> Rgba {
         if transparency_reduced {
@@ -190,4 +232,29 @@ pub fn material(kind: Kind, dark: bool) -> Material {
         Kind::Material(_) => SIDEBAR,
         Kind::Glass => GLASS,
     })[usize::from(dark)]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_pocket_veil_maps_each_level_to_scale_times_level_plus_offset() {
+        let tones = [
+            (
+                ctdesign::SCROLL_POCKET_SCALE_LIGHT,
+                ctdesign::SCROLL_POCKET_OFFSET_LIGHT,
+            ),
+            (
+                ctdesign::SCROLL_POCKET_SCALE_DARK,
+                ctdesign::SCROLL_POCKET_OFFSET_DARK,
+            ),
+        ];
+        for (material, (scale, offset)) in POCKET.iter().zip(tones) {
+            let [veil, .., opacity] = material.veil.premultiplied();
+            for level in [0.0, 0.3, 1.0] {
+                assert!((veil + level * (1.0 - opacity) - (scale * level + offset)).abs() < 1e-6);
+            }
+        }
+    }
 }

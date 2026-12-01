@@ -111,6 +111,7 @@ scale of 5/3):
 | 48 | `limitless_focus_manager_v1` at version 3, with its `wallpaper` event | a BarrierKit window takes the tint of the wallpaper behind it: the compositor averages the wallpaper under each window's frame, from a copy of one texel per 32 points taken at most once a second, and tells the window when that colour changes, as it moves, is resized or the wallpaper changes | done |
 | 49 | `limitless_effects_v1` for every material and for glass effects, on any surface of a window and on its popups | a BarrierKit toolbar's glass capsules show what is under them blurred and veiled, each cut to its own corner; a window that is not the main one, or one in Expansion, gets each region's solid | done |
 | 50 | A reduced fill for every material, drawn when `reduce_transparency` or `contrast` is on | with Reduce Transparency a BarrierKit window's sidebar is one flat colour, 247 in light and 20 in dark, and every other region its kind's opaque fill; BarrierKit keeps asking for the effect and leaves its own fill out | done |
+| 51 | The scroll edge of `limitless_effects_v1` | in Fushi the files scrolled under the toolbar and under the path bar show blurred and toned, as under a Finder bar, instead of sharp | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -277,9 +278,23 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   materials draw the sidebar's row, clear glass is drawn as regular, dark
   glass is `TOOLGROUP_BG_DARK` at the regular tier's opacity because that
   token is opaque, and the HUD has no opaque solid.
+  The menu and popover rows are too opaque: at the thick tier's 80 % a
+  menu barely shows what is under it, where macOS's is clearly see-through.
   Not drawn: the glass objects (lens, rim, specular, shadow), glass
-  containers and their spacing, the scroll edge, `ext-background-effect-v1`
-  and macOS's 5 % colour layer. A surface holds one effect, so a visual and
+  containers and their spacing, `ext-background-effect-v1` and macOS's 5 %
+  colour layer. The scroll edge (step 51) is the strip of a surface along
+  one edge, as deep as the client says: what is under it blurred with the
+  pocket's 3.4 and toned with macOS's line, 0.5 c + 136 in light and
+  0.4 c + 25 in dark. The three styles draw the same, as AppKit's do.
+  With Reduce Transparency the strip is the window's background colour,
+  opaque, in every window; macOS also draws a hairline under the toolbar
+  then, which is not drawn. In a window that is not main the strip stays
+  as in the main one, so a window under its sheet keeps its bars; macOS's
+  look there is not measured. In Expansion nothing is drawn for it and what
+  is under the bar shows sharp. A bar that crosses a sidebar's
+  material would tone it too. The blur keeps one width, where macOS's goes
+  from 4.0 at the top to 3.3 at the edge, and the path bar's pocket is
+  inferred, not measured. A surface holds one effect, so a visual and
   a glass effect on the same surface replace each other, and an effect with
   no material or style draws nothing. The blending mode is ignored: a region
   shows what is directly beneath the surface that asked, so `within_window`
@@ -700,6 +715,18 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   scale, so it loses a few pixels of height the first time its state changes.
 
 ## Not verified
+
+- The scroll edge (step 51, 2026-11-30), nested on llvmpipe in the box of
+  `vm.sh` at scale 1 with Fushi on BarrierKit `86f7a069`, a folder of 48
+  folders scrolled: the icons under the toolbar and under the path bar are
+  blurred and toned, light and dark, also in the window under Go to
+  Folder's sheet; in dark the bar reads 39, 39, 38 over a background of 36,
+  37, 33, where the line gives 39.3, 39.7 and 38.1; with Reduce
+  Transparency the bars are flat at 255 and 30; no pixel of the sidebar
+  differs from step 49. Not checked: the leading and trailing edges (a unit test
+  only), the blur's width against a macOS capture, the Reduce Transparency
+  fill with an accent window colour, with Increase Contrast or under a
+  tinted app, a fractional scale, a hardware GPU and directly on DRM.
 
 - The reduced fills (step 50, 2026-11-30), nested on llvmpipe in the box of
   `vm.sh` at scale 1 with Fushi on BarrierKit `7ce6a149`, which keeps its

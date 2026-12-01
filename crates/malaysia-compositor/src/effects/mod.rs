@@ -10,6 +10,7 @@ mod strip;
 
 use std::cell::{RefCell, RefMut};
 
+use limitless::server::effects::limitless_effects_v1::limitless_scroll_edge_effect_v1::Edge;
 use smithay::backend::renderer::element::solid::SolidColorRenderElement;
 use smithay::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, render_elements_from_surface_tree,
@@ -97,7 +98,8 @@ struct Drawn {
 
 struct Regions {
     ids: [Id; MAX_RECTS],
-    seen: Option<(CommitCounter, CommitCounter)>,
+    scroll_edge: Id,
+    seen: Option<(CommitCounter, CommitCounter, CommitCounter)>,
     commit: CommitCounter,
 }
 
@@ -154,6 +156,16 @@ fn material_area(
 
 fn stepped(length: i32) -> i32 {
     (length + CAPACITY_STEP - 1) / CAPACITY_STEP * CAPACITY_STEP
+}
+
+fn strip(edge: Edge, depth: i32, size: Size<i32, Logical>) -> Rectangle<i32, Logical> {
+    let (down, across) = (depth.min(size.h), depth.min(size.w));
+    match edge {
+        Edge::Leading => Rectangle::new((0, 0).into(), (across, size.h).into()),
+        Edge::Bottom => Rectangle::new((0, size.h - down).into(), (size.w, down).into()),
+        Edge::Trailing => Rectangle::new((size.w - across, 0).into(), (across, size.h).into()),
+        _ => Rectangle::new((0, 0).into(), (size.w, down).into()),
+    }
 }
 
 fn solid(id: &Id, geometry: Rectangle<i32, Physical>, color: ctdesign::Rgba) -> Element {
@@ -437,38 +449,57 @@ impl Effects {
         frame: &mut Vec<Element>,
     ) {
         let effect = effects::committed(states);
-        let Some(kind) = effect.kind else {
+        let scroll_edge = effects::committed_scroll_edge(states);
+        let strip_edge = scroll_edge.edge.filter(|_| scroll_edge.depth > 0);
+        if effect.kind.is_none() && strip_edge.is_none() {
             return;
-        };
+        }
         let mut regions = states
             .data_map
             .get_or_insert(|| {
                 RefCell::new(Regions {
                     ids: std::array::from_fn(|_| Id::new()),
+                    scroll_edge: Id::new(),
                     seen: None,
                     commit: CommitCounter::default(),
                 })
             })
             .borrow_mut();
-        let seen = Some((effect.commit, cut.commit));
+        let seen = Some((effect.commit, scroll_edge.commit, cut.commit));
         if regions.seen != seen {
             regions.seen = seen;
             regions.commit.increment();
         }
-        let material = self.material(kind);
+        let material = effect.kind.map(|kind| self.material(kind));
         let (origin, clip) = cut.window.map_or((surface.loc, surface), |window| {
             (window.bounds.loc, window.bounds)
         });
-        for (rect, id) in effect.rects.into_iter().zip(&regions.ids) {
-            let Some(area) = material_area(rect, surface.loc, origin, clip, scale, cut.expansion)
-            else {
+        let size = surface.size.to_f64().to_logical(scale).to_i32_round();
+        let strips = strip_edge.map(|edge| {
+            let rect = strip(edge, scroll_edge.depth, size);
+            (
+                rect,
+                &regions.scroll_edge,
+                Some(blur::POCKET[usize::from(self.dark)]),
+                0,
+                cut.expansion == 1.0,
+            )
+        });
+        let rects = effect.rects.into_iter().zip(&regions.ids);
+        let effects = rects.map(|(rect, id)| (rect, id, material, effect.radius, cut.blurred));
+        for (rect, id, material, radius, blurs) in effects.chain(strips) {
+            let (Some(material), Some(area)) = (
+                material,
+                material_area(rect, surface.loc, origin, clip, scale, cut.expansion),
+            ) else {
                 continue;
             };
             let shape = match cut.window {
-                Some(window) if effect.radius == 0 => window,
-                _ => self.shape(area, effect.radius as f32 * (scale * cut.expansion) as f32),
+                Some(window) if radius == 0 => window,
+                _ => self.shape(area, radius as f32 * (scale * cut.expansion) as f32),
             };
-            frame.extend(match (&self.backdrop, cut.blurred) {
+            let flat = material.flat(self.transparency_reduced);
+            frame.extend(match (&self.backdrop, blurs) {
                 (Some(programs), true) => Some(Element::Backdrop(Backdrop {
                     id: id.clone(),
                     commit: regions.commit,
@@ -479,11 +510,12 @@ impl Effects {
                     scale,
                     programs: programs.clone(),
                 })),
+                _ if flat.a == 0.0 => None,
                 _ => {
                     let mut veil = Badge::new(
                         id.clone(),
                         shape,
-                        material.flat(self.transparency_reduced).premultiplied(),
+                        flat.premultiplied(),
                         ctdesign::Rgba::TRANSPARENT.premultiplied(),
                         0.0,
                         0.0,
@@ -500,6 +532,30 @@ impl Effects {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_scroll_edge_strip_runs_the_whole_side_depth_deep_within_the_surface() {
+        let size = Size::from((300, 200));
+        let strips = [
+            (Edge::Top, Rectangle::new((0, 0).into(), (300, 52).into())),
+            (
+                Edge::Leading,
+                Rectangle::new((0, 0).into(), (52, 200).into()),
+            ),
+            (
+                Edge::Bottom,
+                Rectangle::new((0, 148).into(), (300, 52).into()),
+            ),
+            (
+                Edge::Trailing,
+                Rectangle::new((248, 0).into(), (52, 200).into()),
+            ),
+        ];
+        for (edge, expected) in strips {
+            assert_eq!(strip(edge, 52, size), expected);
+        }
+        assert_eq!(strip(Edge::Bottom, 500, size), Rectangle::from_size(size));
+    }
 
     #[test]
     fn a_material_rect_maps_surface_points_to_output_pixels_clipped_to_the_window() {

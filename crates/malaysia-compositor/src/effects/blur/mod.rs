@@ -17,9 +17,7 @@ use super::Shape;
 
 mod material;
 
-pub use material::{Material, STRIP, material};
-
-const REDUCTION: f32 = 8.0;
+pub use material::{Material, POCKET, STRIP, material};
 
 #[derive(Clone)]
 pub struct Programs {
@@ -79,14 +77,16 @@ pub struct Backdrop {
 
 struct Textures {
     capacity: Size<i32, Physical>,
-    half: GlesTexture,
-    quarter: GlesTexture,
-    eighth: GlesTexture,
+    levels: Vec<GlesTexture>,
     across: GlesTexture,
 }
 
 fn halved(size: Size<i32, Physical>) -> Size<i32, Physical> {
     Size::from(((size.w + 1) / 2, (size.h + 1) / 2))
+}
+
+fn reduced(size: Size<i32, Physical>, halvings: usize) -> Size<i32, Physical> {
+    (0..halvings).fold(size, |size, _| halved(size))
 }
 
 fn texture(
@@ -104,16 +104,14 @@ impl Textures {
     fn new(
         renderer: &mut GlesRenderer,
         capacity: Size<i32, Physical>,
+        halvings: usize,
     ) -> Result<Textures, GlesError> {
-        let half = halved(capacity);
-        let quarter = halved(half);
-        let eighth = halved(quarter);
         Ok(Textures {
             capacity,
-            half: texture(renderer, half)?,
-            quarter: texture(renderer, quarter)?,
-            eighth: texture(renderer, eighth)?,
-            across: texture(renderer, eighth)?,
+            levels: (1..=halvings)
+                .map(|halvings| texture(renderer, reduced(capacity, halvings)))
+                .collect::<Result<_, _>>()?,
+            across: texture(renderer, reduced(capacity, halvings))?,
         })
     }
 }
@@ -208,55 +206,55 @@ impl RenderElement<GlesRenderer> for Backdrop {
         let mut slot = cache
             .get_or_insert(|| RefCell::new(None::<Textures>))
             .borrow_mut();
+        let halvings = self.material.halvings;
         let holds = |kept: &Textures| {
-            kept.capacity.w >= visible.size.w && kept.capacity.h >= visible.size.h
+            kept.capacity.w >= visible.size.w
+                && kept.capacity.h >= visible.size.h
+                && kept.levels.len() == halvings
         };
         let textures = match slot.take().filter(holds) {
             Some(kept) => kept,
-            None => Textures::new(frame.renderer().as_mut(), self.capacity)?,
+            None => Textures::new(frame.renderer().as_mut(), self.capacity, halvings)?,
         };
         let textures = slot.insert(textures);
-        let half = halved(visible.size);
-        let quarter = halved(half);
-        let eighth = halved(quarter);
-        let mut half_target = frame.renderer().as_mut().bind(&mut textures.half)?;
+        let Some((first, rest)) = textures.levels.split_first_mut() else {
+            return Ok(());
+        };
+        let mut size = halved(visible.size);
+        let mut source = frame.renderer().as_mut().bind(first)?;
         frame
             .blit_to(
-                &mut half_target,
+                &mut source,
                 visible,
-                Rectangle::from_size(half),
+                Rectangle::from_size(size),
                 TextureFilter::Linear,
             )
             .map(drop)?;
         let mut guard = frame.renderer();
         let renderer = guard.as_mut();
-        let mut quarter_target = renderer.bind(&mut textures.quarter)?;
-        renderer
-            .blit(
-                &half_target,
-                &mut quarter_target,
-                Rectangle::from_size(half),
-                Rectangle::from_size(quarter),
-                TextureFilter::Linear,
-            )
-            .map(drop)?;
-        let mut eighth_target = renderer.bind(&mut textures.eighth)?;
-        renderer
-            .blit(
-                &quarter_target,
-                &mut eighth_target,
-                Rectangle::from_size(quarter),
-                Rectangle::from_size(eighth),
-                TextureFilter::Linear,
-            )
-            .map(drop)?;
-        drop(eighth_target);
-        let sigma = self.material.blur * self.scale as f32 / REDUCTION;
+        for level in rest.iter_mut() {
+            let next = halved(size);
+            let mut target = renderer.bind(level)?;
+            renderer
+                .blit(
+                    &source,
+                    &mut target,
+                    Rectangle::from_size(size),
+                    Rectangle::from_size(next),
+                    TextureFilter::Linear,
+                )
+                .map(drop)?;
+            source = target;
+            size = next;
+        }
+        drop(source);
+        let sigma = self.material.blur * self.scale as f32 / (1 << halvings) as f32;
+        let blurred = &mut textures.levels[halvings - 1];
         blur_pass(
             renderer,
-            &textures.eighth,
+            blurred,
             &mut textures.across,
-            eighth,
+            size,
             [1.0, 0.0],
             sigma,
             &self.programs.blur,
@@ -264,8 +262,8 @@ impl RenderElement<GlesRenderer> for Backdrop {
         blur_pass(
             renderer,
             &textures.across,
-            &mut textures.eighth,
-            eighth,
+            blurred,
+            size,
             [0.0, 1.0],
             sigma,
             &self.programs.blur,
@@ -290,7 +288,10 @@ impl RenderElement<GlesRenderer> for Backdrop {
         else {
             return Ok(());
         };
-        let blurred = halved(halved(halved(visible.size)));
+        let Some(smallest) = textures.levels.last() else {
+            return Ok(());
+        };
+        let blurred = reduced(visible.size, textures.levels.len());
         let across = f64::from(blurred.w) / f64::from(visible.size.w);
         let down = f64::from(blurred.h) / f64::from(visible.size.h);
         let src = Rectangle::new(
@@ -307,7 +308,7 @@ impl RenderElement<GlesRenderer> for Backdrop {
         );
         let transform = frame.transformation();
         let framebuffer = transform.transform_size(frame.output_size()).to_f64();
-        let texels = textures.eighth.size();
+        let texels = smallest.size();
         let in_frame = |x: i32, y: i32| {
             let on_framebuffer =
                 visible.loc.to_f64() + Point::from((f64::from(x) / across, f64::from(y) / down));
@@ -332,7 +333,7 @@ impl RenderElement<GlesRenderer> for Backdrop {
             ]
         });
         frame.render_texture_from_to(
-            &textures.eighth,
+            smallest,
             src,
             dst,
             damage,
@@ -341,7 +342,7 @@ impl RenderElement<GlesRenderer> for Backdrop {
             1.0,
             Some(&self.programs.finish),
             &[
-                Uniform::new("texel", texel(&textures.eighth)),
+                Uniform::new("texel", texel(smallest)),
                 Uniform::new("valid", [blurred.w as f32, blurred.h as f32]),
                 Uniform::new("saturation", material.saturation),
                 Uniform::new("veil", material.veil.premultiplied()),

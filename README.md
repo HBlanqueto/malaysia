@@ -17,7 +17,8 @@ asks for it through `limitless_effects_v1` gets a material or a glass behind
 that part of its window, of its bars or of a popup: what is under it blurred
 and veiled, cut to the corner the app gives. Only the `sidebar` material is
 measured on macOS. With Reduce Transparency each of those parts is an opaque
-fill of its kind instead. Through `limitless_focus_manager_v1` it tells
+fill of its kind instead. What scrolls under such an app's bars is blurred
+and toned, as under a Finder bar. Through `limitless_focus_manager_v1` it tells
 such an app the average colour of the wallpaper behind its window, so the
 app tints its background as macOS does.
 It runs in two ways:

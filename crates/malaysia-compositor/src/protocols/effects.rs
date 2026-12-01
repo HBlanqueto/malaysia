@@ -4,6 +4,9 @@ use limitless::server::effects::limitless_effects_v1::limitless_effects_v1::{
 use limitless::server::effects::limitless_effects_v1::limitless_glass_effect_v1::{
     self, LimitlessGlassEffectV1,
 };
+use limitless::server::effects::limitless_effects_v1::limitless_scroll_edge_effect_v1::{
+    self, Edge, LimitlessScrollEdgeEffectV1,
+};
 use limitless::server::effects::limitless_effects_v1::limitless_visual_effect_v1::{
     self, LimitlessVisualEffectV1, Material,
 };
@@ -55,6 +58,33 @@ pub fn committed(states: &SurfaceData) -> EffectState {
     *states.cached_state.get::<EffectState>().current()
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct ScrollEdgeState {
+    pub edge: Option<Edge>,
+    pub depth: i32,
+    pub commit: CommitCounter,
+}
+
+impl Cacheable for ScrollEdgeState {
+    fn commit(&mut self, _dh: &DisplayHandle) -> Self {
+        *self
+    }
+
+    fn merge_into(self, into: &mut Self, _dh: &DisplayHandle) {
+        if (self.edge, self.depth) != (into.edge, into.depth) {
+            *into = ScrollEdgeState {
+                commit: into.commit,
+                ..self
+            };
+            into.commit.increment();
+        }
+    }
+}
+
+pub fn committed_scroll_edge(states: &SurfaceData) -> ScrollEdgeState {
+    *states.cached_state.get::<ScrollEdgeState>().current()
+}
+
 fn parsed(bytes: &[u8]) -> Rects {
     let mut rects = Rects::default();
     let (words, _) = bytes.as_chunks::<4>();
@@ -73,10 +103,10 @@ pub struct EffectsManager;
 struct EffectSurface(Weak<WlSurface>);
 
 impl EffectSurface {
-    fn edit(&self, edit: impl FnOnce(&mut EffectState)) {
+    fn edit<T: Cacheable + Send + 'static>(&self, edit: impl FnOnce(&mut T)) {
         if let Ok(surface) = self.0.upgrade() {
             with_states(&surface, |states| {
-                edit(states.cached_state.get::<EffectState>().pending());
+                edit(states.cached_state.get::<T>().pending());
             });
         }
     }
@@ -117,8 +147,8 @@ impl Dispatch2<LimitlessEffectsV1, State> for EffectsManager {
             limitless_effects_v1::Request::CreateGlassContainer { id } => {
                 data_init.init(id, Ignored);
             }
-            limitless_effects_v1::Request::CreateScrollEdgeEffect { id, .. } => {
-                data_init.init(id, Ignored);
+            limitless_effects_v1::Request::CreateScrollEdgeEffect { id, surface } => {
+                data_init.init(id, EffectSurface(surface.downgrade()));
             }
             _ => {}
         }
@@ -135,7 +165,7 @@ impl Dispatch2<LimitlessVisualEffectV1, State> for EffectSurface {
         _dhandle: &DisplayHandle,
         _data_init: &mut DataInit<'_, State>,
     ) {
-        self.edit(|pending| match request {
+        self.edit(|pending: &mut EffectState| match request {
             limitless_visual_effect_v1::Request::SetMaterial { material } => {
                 pending.kind = material.into_result().ok().map(Kind::Material);
             }
@@ -161,7 +191,7 @@ impl Dispatch2<LimitlessGlassEffectV1, State> for EffectSurface {
         _dhandle: &DisplayHandle,
         _data_init: &mut DataInit<'_, State>,
     ) {
-        self.edit(|pending| match request {
+        self.edit(|pending: &mut EffectState| match request {
             limitless_glass_effect_v1::Request::SetStyle { .. } => {
                 pending.kind = Some(Kind::Glass);
             }
@@ -171,6 +201,31 @@ impl Dispatch2<LimitlessGlassEffectV1, State> for EffectSurface {
             }
             limitless_glass_effect_v1::Request::Destroy => {
                 *pending = EffectState::default();
+            }
+            _ => {}
+        });
+    }
+}
+
+impl Dispatch2<LimitlessScrollEdgeEffectV1, State> for EffectSurface {
+    fn request(
+        &self,
+        _state: &mut State,
+        _client: &Client,
+        _resource: &LimitlessScrollEdgeEffectV1,
+        request: limitless_scroll_edge_effect_v1::Request,
+        _dhandle: &DisplayHandle,
+        _data_init: &mut DataInit<'_, State>,
+    ) {
+        self.edit(|pending: &mut ScrollEdgeState| match request {
+            limitless_scroll_edge_effect_v1::Request::SetEdge { edge } => {
+                pending.edge = edge.into_result().ok();
+            }
+            limitless_scroll_edge_effect_v1::Request::SetDepth { depth } => {
+                pending.depth = i32::try_from(depth).unwrap_or(i32::MAX);
+            }
+            limitless_scroll_edge_effect_v1::Request::Destroy => {
+                *pending = ScrollEdgeState::default();
             }
             _ => {}
         });
