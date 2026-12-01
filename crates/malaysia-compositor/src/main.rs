@@ -180,6 +180,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         expansion: Expansion::default(),
         popups: PopupManager::default(),
         needs_redraw: true,
+        popovers_unsettled: false,
         frame_pending: false,
         suppressed_keys: Vec::new(),
         cursor_status: CursorImageStatus::default_named(),

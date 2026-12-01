@@ -15,7 +15,7 @@ use smithay::backend::renderer::element::solid::SolidColorRenderElement;
 use smithay::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, render_elements_from_surface_tree,
 };
-use smithay::backend::renderer::element::utils::CropRenderElement;
+use smithay::backend::renderer::element::utils::{CropRenderElement, RescaleRenderElement};
 use smithay::backend::renderer::element::{Element as _, Id, Kind};
 use smithay::backend::renderer::gles::{GlesError, GlesPixelProgram, GlesRenderer, GlesTexProgram};
 use smithay::backend::renderer::utils::CommitCounter;
@@ -26,6 +26,7 @@ use smithay::wayland::compositor::{SurfaceData, TraversalAction, with_surface_tr
 
 pub use badge::Badge;
 pub use blur::Backdrop;
+use clip::scaled_about;
 pub use clip::{Clipped, round_edges};
 pub use label::{Name, app_id, with_text};
 pub use lines::Lines;
@@ -34,6 +35,7 @@ pub use shadow::Shadow;
 use crate::protocols::effects::{self, MAX_RECTS};
 use crate::protocols::window_style::corner_radius;
 use crate::state::Element;
+use crate::windows::popover::appearing;
 use corner::Curve;
 use label::Labels;
 use strip::Chrome;
@@ -106,6 +108,8 @@ struct Regions {
 struct Cut {
     window: Option<Shape>,
     expansion: f64,
+    grown_from: Option<Point<i32, Physical>>,
+    opacity: f32,
     blurred: bool,
     commit: CommitCounter,
 }
@@ -315,10 +319,16 @@ impl Effects {
         for (popup, popup_offset) in PopupManager::popups_for_surface(surface) {
             let offset = (window.geometry().loc + popup_offset - popup.geometry().loc)
                 .to_physical_precise_round(scale);
+            let appearing = appearing(&popup, popup_offset);
+            let factor = appearing.map_or(1.0, |(factor, _)| factor);
             let cut = Cut {
                 window: None,
-                expansion: 1.0,
-                blurred,
+                expansion: factor,
+                grown_from: appearing.map(|(_, anchor)| {
+                    location + (window.geometry().loc + anchor).to_physical_precise_round(scale)
+                }),
+                opacity: factor.clamp(0.0, 1.0) as f32,
+                blurred: blurred && factor >= 1.0,
                 commit: drawn.commit,
             };
             self.push_tree(
@@ -375,6 +385,8 @@ impl Effects {
         let cut = Cut {
             window: Some(shape),
             expansion,
+            grown_from: None,
+            opacity: 1.0,
             blurred,
             commit: drawn.commit,
         };
@@ -408,7 +420,7 @@ impl Effects {
             root,
             location,
             scale,
-            1.0,
+            cut.opacity,
             Kind::Unspecified,
         )
         .into_iter()
@@ -424,15 +436,20 @@ impl Effects {
                     return;
                 };
                 let geometry = element.geometry(scale.into());
-                frame.push(match cut.window {
-                    Some(shape) => Element::Clipped(Clipped {
+                frame.push(match (cut.window, cut.grown_from) {
+                    (Some(shape), _) => Element::Clipped(Clipped {
                         surface: element,
                         shape,
                         origin: shape.bounds.loc,
                         factor: cut.expansion,
                         program: self.clip.clone(),
                     }),
-                    None => Element::Surface(element),
+                    (None, Some(origin)) => Element::Rescaled(RescaleRenderElement::from_element(
+                        element,
+                        origin,
+                        cut.expansion,
+                    )),
+                    (None, None) => Element::Surface(element),
                 });
                 self.push_regions(states, geometry, cut, scale, frame);
             },
@@ -471,9 +488,16 @@ impl Effects {
             regions.commit.increment();
         }
         let material = effect.kind.map(|kind| self.material(kind));
-        let (origin, clip) = cut.window.map_or((surface.loc, surface), |window| {
-            (window.bounds.loc, window.bounds)
-        });
+        let (origin, clip) = cut.window.map_or_else(
+            || {
+                let origin = cut.grown_from.unwrap_or(surface.loc);
+                (
+                    origin,
+                    round_edges(scaled_about(surface, origin, cut.expansion)),
+                )
+            },
+            |window| (window.bounds.loc, window.bounds),
+        );
         let size = surface.size.to_f64().to_logical(scale).to_i32_round();
         let strips = strip_edge.map(|edge| {
             let rect = strip(edge, scroll_edge.depth, size);
@@ -522,6 +546,7 @@ impl Effects {
                         self.badge.clone(),
                     );
                     veil.commit = regions.commit;
+                    veil.opacity = cut.opacity;
                     CropRenderElement::from_element(veil, scale, area).map(Element::Veil)
                 }
             });

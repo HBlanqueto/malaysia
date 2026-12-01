@@ -15,8 +15,8 @@ use smithay::reexports::wayland_server::{Client, Resource};
 use smithay::utils::{IsAlive, Logical, Point, SERIAL_COUNTER, Serial};
 use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::compositor::{
-    CompositorClientState, CompositorHandler, CompositorState, get_parent, is_sync_subsurface,
-    with_states,
+    CompositorClientState, CompositorHandler, CompositorState, get_parent, get_role,
+    is_sync_subsurface, with_states,
 };
 use smithay::wayland::dmabuf::{DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier};
 use smithay::wayland::fractional_scale::{FractionalScaleHandler, with_fractional_scale};
@@ -27,7 +27,7 @@ use smithay::wayland::selection::data_device::{
     DataDeviceHandler, DataDeviceState, WaylandDndGrabHandler, set_data_device_focus,
 };
 use smithay::wayland::shell::xdg::{
-    PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
+    PopupSurface, PositionerState, ToplevelSurface, XDG_POPUP_ROLE, XdgShellHandler, XdgShellState,
 };
 use smithay::wayland::shm::{ShmHandler, ShmState};
 
@@ -48,6 +48,7 @@ impl CompositorHandler for State {
         on_commit_buffer_handler::<Self>(surface);
         self.needs_redraw = true;
         self.popups.commit(surface);
+        self.popovers_unsettled |= get_role(surface) == Some(XDG_POPUP_ROLE);
         if is_sync_subsurface(surface) {
             return;
         }

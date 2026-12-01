@@ -8,7 +8,7 @@ use smithay::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, render_elements_from_surface_tree,
 };
 use smithay::backend::renderer::element::texture::TextureRenderElement;
-use smithay::backend::renderer::element::utils::CropRenderElement;
+use smithay::backend::renderer::element::utils::{CropRenderElement, RescaleRenderElement};
 use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
 use smithay::desktop::utils::send_frames_surface_tree;
 use smithay::desktop::{LayerMap, PopupManager, Space, Window, layer_map_for_output};
@@ -57,6 +57,7 @@ render_elements! {
     Veil=CropRenderElement<Badge>,
     Backdrop=Backdrop,
     Text=CropRenderElement<TextureRenderElement<GlesTexture>>,
+    Rescaled=RescaleRenderElement<WaylandSurfaceRenderElement<GlesRenderer>>,
 }
 
 pub struct Row<'a> {
@@ -460,6 +461,7 @@ pub struct State {
     pub data_device_state: DataDeviceState,
     pub seat: Seat<State>,
     pub needs_redraw: bool,
+    pub popovers_unsettled: bool,
     pub frame_pending: bool,
     pub suppressed_keys: Vec<Keycode>,
     pub cursor_status: CursorImageStatus,
@@ -496,6 +498,7 @@ impl State {
         self.advance_slide(now);
         self.advance_growth(now);
         self.advance_expansion(now);
+        self.advance_popovers(now);
         self.tint_windows();
         self.frame_pending = true;
         let pointer = self.seat.get_pointer().unwrap().current_location();

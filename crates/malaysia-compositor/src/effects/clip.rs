@@ -36,7 +36,7 @@ pub struct Clipped {
     pub(super) program: GlesTexProgram,
 }
 
-fn scaled_about(
+pub(super) fn scaled_about(
     rectangle: Rectangle<i32, Physical>,
     origin: Point<i32, Physical>,
     factor: f64,

@@ -112,6 +112,7 @@ scale of 5/3):
 | 49 | `limitless_effects_v1` for every material and for glass effects, on any surface of a window and on its popups | a BarrierKit toolbar's glass capsules show what is under them blurred and veiled, each cut to its own corner; a window that is not the main one, or one in Expansion, gets each region's solid | done |
 | 50 | A reduced fill for every material, drawn when `reduce_transparency` or `contrast` is on | with Reduce Transparency a BarrierKit window's sidebar is one flat colour, 247 in light and 20 in dark, and every other region its kind's opaque fill; BarrierKit keeps asking for the effect and leaves its own fill out | done |
 | 51 | The scroll edge of `limitless_effects_v1` | in Fushi the files scrolled under the toolbar and under the path bar show blurred and toned, as under a Finder bar, instead of sharp | done |
+| 54 | A popover appears: a spring for each popup that asks for the `popover` material (steps 52 and 53, the glass itself, wait for BarrierKit's tokens and are under «After this stage») | Fushi's Edit Tags popover grows from its button with macOS's spring, its opacity following its size; a menu still appears whole at once | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -128,6 +129,20 @@ take the macOS window model first, so these come before the rest:
    done, and so are I, text with `cosmic-text`, and H, the swipes.
 2. The spring of a tile (measured: ω0 45, ζ 1.38, 240 ms), then pairs and
    quarters, then restoring a tiled window when it is dragged away.
+
+Liquid Glass, asked for on 2026-11-30, in this order. Steps 51 (the scroll
+edge) and 54 (a popover appears) are done; the rest wait for BarrierKit to
+ask for glass on Linux and to carry the measured `LIQUID_GLASS_*` tokens:
+
+1. Step 52, small glass: the toolbar's capsules as macOS draws them under
+   64 points, the content under them sharp and bent at the edge, with their
+   tone and their rim, and the same outline in their solid states.
+2. Step 53, large glass: shapes of 64 points and more, where the blur comes
+   in.
+3. Step 55, menus and popovers as glass, as on macOS 27. Sheets and tooltips
+   stay plain materials.
+4. Glass containers, whose shapes merge, once Finder's spacing is measured
+   and BarrierKit groups its toolbar.
 
 Then:
 
@@ -385,6 +400,14 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   the scripted checks point `MALAYSIA_CONFIG_DIR` at a folder of their own.
 - A click outside an open menu closes the menu and also reaches the window
   under it, without giving that window the focus. KWin keeps that click.
+- A popover (step 54) grows with macOS's spring, 312 ms and a bounce of
+  0.19, from the point its positioner anchors it to, held inside its own
+  rectangle. It is drawn smaller and fainter while input already uses its
+  final place. Until it reaches full size its material is the flat fill.
+  Nothing is drawn when it goes away, as in Finder. A popover that opens
+  another popup does not carry it along, one that is unmapped and mapped
+  again on the same surface does not grow again, and a client that asks for
+  the material after its first picture would show whole, then grow.
 - When an app closes its own menu, the keyboard focus returns to the menu's
   parent at once, so a menu opened in the same instant by another button is
   accepted. The pointer's grab still ends on the next pointer event, whose
@@ -715,6 +738,16 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   scale, so it loses a few pixels of height the first time its state changes.
 
 ## Not verified
+
+- A popover appears (step 54, 2026-11-30), nested on llvmpipe in the box of
+  `vm.sh` at scale 1 with Fushi on BarrierKit `35d59799`, captured about
+  every 20 ms from the compositor's output: Edit Tags first shows small and
+  faint, grows for about 130 ms with its opacity following and is still by
+  about 340 ms after the press, light and dark; the toolbar's action menu
+  appears whole in one frame. Not checked: the timing against macOS (the
+  box does not keep a steady frame rate), a popover the compositor had to
+  flip, Reduce Motion, two popovers at once, one opened during a slide or
+  in Expansion, a fractional scale, a hardware GPU and directly on DRM.
 
 - The scroll edge (step 51, 2026-11-30), nested on llvmpipe in the box of
   `vm.sh` at scale 1 with Fushi on BarrierKit `86f7a069`, a folder of 48
