@@ -59,6 +59,7 @@ pub struct Effects {
     blur: Option<blur::Programs>,
     backdrop: Option<blur::Programs>,
     dark: bool,
+    transparency_reduced: bool,
     curve: Curve,
     gap: Id,
     capsule: Id,
@@ -176,6 +177,7 @@ impl Effects {
             backdrop: blur.clone(),
             blur,
             dark: false,
+            transparency_reduced: false,
             curve: Curve::new(ctdesign::CORNER_WINDOW.smoothing),
             gap: Id::new(),
             capsule: Id::new(),
@@ -197,6 +199,7 @@ impl Effects {
         };
         self.strip.ring_color = ring;
         self.dark = dark;
+        self.transparency_reduced = transparency_reduced;
         self.backdrop = self.blur.clone().filter(|_| !transparency_reduced);
         self.style.increment();
     }
@@ -480,7 +483,7 @@ impl Effects {
                     let mut veil = Badge::new(
                         id.clone(),
                         shape,
-                        material.solid.premultiplied(),
+                        material.flat(self.transparency_reduced).premultiplied(),
                         ctdesign::Rgba::TRANSPARENT.premultiplied(),
                         0.0,
                         0.0,

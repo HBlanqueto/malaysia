@@ -19,6 +19,7 @@ pub struct Material {
     pub cap: f32,
     pub floor: f32,
     pub solid: Rgba,
+    pub reduced: Rgba,
     pub edge: Option<Edge>,
 }
 
@@ -29,6 +30,7 @@ pub const STRIP: Material = Material {
     cap: ctdesign::SPACES_STRIP_CAP,
     floor: 0.0,
     solid: ctdesign::SPACES_STRIP_TINT,
+    reduced: ctdesign::SPACES_STRIP_TINT,
     edge: None,
 };
 
@@ -40,6 +42,7 @@ const SIDEBAR: [Material; 2] = [
         cap: ctdesign::MATERIAL_SIDEBAR_CAP_LIGHT,
         floor: 0.0,
         solid: ctdesign::MATERIAL_SIDEBAR_INACTIVE_LIGHT,
+        reduced: ctdesign::SIDEBAR_LIGHT_OPAQUE,
         edge: Some(Edge {
             near: ctdesign::MATERIAL_SIDEBAR_EDGE_NEAR_LIGHT,
             near_length: ctdesign::MATERIAL_SIDEBAR_EDGE_NEAR_LENGTH_LIGHT,
@@ -54,6 +57,7 @@ const SIDEBAR: [Material; 2] = [
         cap: 1.0,
         floor: ctdesign::MATERIAL_SIDEBAR_FLOOR_DARK,
         solid: ctdesign::MATERIAL_SIDEBAR_INACTIVE_DARK,
+        reduced: ctdesign::SIDEBAR_DARK_OPAQUE,
         edge: Some(Edge {
             near: ctdesign::MATERIAL_SIDEBAR_EDGE_NEAR_DARK,
             near_length: ctdesign::MATERIAL_SIDEBAR_EDGE_NEAR_LENGTH_DARK,
@@ -63,7 +67,12 @@ const SIDEBAR: [Material; 2] = [
     },
 ];
 
-const fn veiled(veils: [Rgba; 2], solids: [Rgba; 2], tier: MaterialThickness) -> [Material; 2] {
+const fn veiled(
+    veils: [Rgba; 2],
+    solids: [Rgba; 2],
+    reduced: [Rgba; 2],
+    tier: MaterialThickness,
+) -> [Material; 2] {
     [
         Material {
             blur: tier.blur,
@@ -72,6 +81,7 @@ const fn veiled(veils: [Rgba; 2], solids: [Rgba; 2], tier: MaterialThickness) ->
             cap: 1.0,
             floor: 0.0,
             solid: solids[0],
+            reduced: reduced[0],
             edge: None,
         },
         Material {
@@ -81,6 +91,7 @@ const fn veiled(veils: [Rgba; 2], solids: [Rgba; 2], tier: MaterialThickness) ->
             cap: 1.0,
             floor: 0.0,
             solid: solids[1],
+            reduced: reduced[1],
             edge: None,
         },
     ]
@@ -102,6 +113,10 @@ const MENU: [Material; 2] = veiled(
         ctdesign::MENU_LIGHT_OPAQUE.bg,
         ctdesign::MENU_DARK_OPAQUE.bg,
     ],
+    [
+        ctdesign::MENU_LIGHT_OPAQUE.bg,
+        ctdesign::MENU_DARK_OPAQUE.bg,
+    ],
     MATERIAL.thick,
 );
 
@@ -111,17 +126,28 @@ const SHEET: [Material; 2] = veiled(
         at(ctdesign::DIALOG_SOLID_DARK, MATERIAL.thick),
     ],
     [ctdesign::DIALOG_SOLID_LIGHT, ctdesign::DIALOG_SOLID_DARK],
+    [ctdesign::BG_WINDOW_LIGHT, ctdesign::BG_WINDOW_DARK],
     MATERIAL.thick,
 );
+
+const HUD_OPAQUE: Rgba = Rgba {
+    a: 1.0,
+    ..ctdesign::HUD_BACKGROUND
+};
 
 const HUD: [Material; 2] = veiled(
     [ctdesign::HUD_BACKGROUND, ctdesign::HUD_BACKGROUND],
     [ctdesign::HUD_BACKGROUND, ctdesign::HUD_BACKGROUND],
+    [HUD_OPAQUE, HUD_OPAQUE],
     MATERIAL.regular,
 );
 
 const TOOL_TIP: [Material; 2] = veiled(
     [ctdesign::TOOLTIP.bg_light, ctdesign::TOOLTIP.bg_dark],
+    [
+        ctdesign::TOOLTIP.bg_contrast_light,
+        ctdesign::TOOLTIP.bg_contrast_dark,
+    ],
     [
         ctdesign::TOOLTIP.bg_contrast_light,
         ctdesign::TOOLTIP.bg_contrast_dark,
@@ -138,8 +164,22 @@ const GLASS: [Material; 2] = veiled(
         ctdesign::TOOLGROUP_BG_LIGHT_OPAQUE,
         ctdesign::TOOLGROUP_BG_DARK_OPAQUE,
     ],
+    [
+        ctdesign::TOOLGROUP_BG_LIGHT_OPAQUE,
+        ctdesign::TOOLGROUP_BG_DARK_OPAQUE,
+    ],
     MATERIAL.regular,
 );
+
+impl Material {
+    pub const fn flat(&self, transparency_reduced: bool) -> Rgba {
+        if transparency_reduced {
+            self.reduced
+        } else {
+            self.solid
+        }
+    }
+}
 
 pub fn material(kind: Kind, dark: bool) -> Material {
     (match kind {

@@ -172,7 +172,9 @@ impl Effects {
                     id.clone(),
                     area,
                     self.style,
-                    self.material(kind).solid.premultiplied(),
+                    self.material(kind)
+                        .flat(self.transparency_reduced)
+                        .premultiplied(),
                     Kind::Unspecified,
                 )));
             }
@@ -315,7 +317,11 @@ impl Effects {
                 scale,
                 programs: programs.clone(),
             }),
-            None => solid(&self.strip.bar, strip, blur::STRIP.solid),
+            None => solid(
+                &self.strip.bar,
+                strip,
+                blur::STRIP.flat(self.transparency_reduced),
+            ),
         });
         if !open {
             return;

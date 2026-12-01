@@ -16,7 +16,8 @@ every Desktop; no other program may be the wallpaper. A BarrierKit app that
 asks for it through `limitless_effects_v1` gets a material or a glass behind
 that part of its window, of its bars or of a popup: what is under it blurred
 and veiled, cut to the corner the app gives. Only the `sidebar` material is
-measured on macOS. Through `limitless_focus_manager_v1` it tells
+measured on macOS. With Reduce Transparency each of those parts is an opaque
+fill of its kind instead. Through `limitless_focus_manager_v1` it tells
 such an app the average colour of the wallpaper behind its window, so the
 app tints its background as macOS does.
 It runs in two ways:
