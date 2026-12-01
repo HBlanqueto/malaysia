@@ -113,6 +113,7 @@ scale of 5/3):
 | 50 | A reduced fill for every material, drawn when `reduce_transparency` or `contrast` is on | with Reduce Transparency a BarrierKit window's sidebar is one flat colour, 247 in light and 20 in dark, and every other region its kind's opaque fill; BarrierKit keeps asking for the effect and leaves its own fill out | done |
 | 51 | The scroll edge of `limitless_effects_v1` | in Fushi the files scrolled under the toolbar and under the path bar show blurred and toned, as under a Finder bar, instead of sharp | done |
 | 52 | Small Liquid Glass: a glass region under 64 points is drawn by its own shader from `ctdesign`'s reference, with one capture at full size and no blur | Fushi's toolbar capsules and round buttons show what is under them sharp and bent at the edge, with the glass's tone and rim; in a window that is not main they take the inactive look, and with Reduce Transparency their solid fill with the same rim | done |
+| 53 | Large Liquid Glass, the body: a glass region of 64 points and more in the main window blurs what is under it by its depth and takes the tone of its size, on BarrierKit `5a58ae20` | a BarrierKit glass panel shows what is under it softly blurred, more toward its centre, bent at its edge, with the glass's tone and rim; with Reduce Transparency every glass is one constant colour | done |
 | 54 | A popover appears: a spring for each popup that asks for the `popover` material (step 53, the large glass, is under «After this stage») | Fushi's Edit Tags popover grows from its button with macOS's spring, its opacity following its size; a menu still appears whole at once | done |
 | 56 | Drag and drop between clients: Smithay's drag grab, started from the click that the client names in `wl_data_device.start_drag`, and the drag icon | a folder dragged in Fushi carries its icon under the pointer and is dropped on another folder; Escape, a release outside every window, a Desktop switch or Expansion cancel the drag | done |
 
@@ -133,10 +134,12 @@ take the macOS window model first, so these come before the rest:
    quarters, then restoring a tiled window when it is dragged away.
 
 Liquid Glass, asked for on 2026-11-30, in this order. Steps 51 (the scroll
-edge), 52 (small glass) and 54 (a popover appears) are done:
+edge), 52 (small glass), 53 (the body of a large glass) and 54 (a popover
+appears) are done:
 
-1. Step 53, large glass: shapes of 64 points and more, where the blur, the
-   tone delta and the shadow come in, on BarrierKit `65f79cb3`.
+1. The shadow of a large glass, from the outer part of the rim table, and
+   a large glass in a window that is not main, once `ctdesign` gives the
+   inactive look its own blur.
 2. Step 55, menus and popovers as glass, as on macOS 27. Sheets and tooltips
    stay plain materials.
 3. Glass containers, whose shapes merge, with Finder's spacing of about
@@ -291,23 +294,33 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   `NSVisualEffectView`'s materials, while a real menu or popover of
   macOS 27 is glass (step 55). A sheet does not blur: it is its veil,
   opaque in light and 90 % in dark. The other eight materials draw the
-  sidebar's row. A glass of 64 points and more is still put together from
-  `TOOLGROUP_BG` and the regular `MATERIAL` tier, with no saturation, and
-  clear drawn as regular, until step 53.
-  Not drawn: the large glass, the shadow of a glass, glass containers and
-  their spacing, `ext-background-effect-v1` and macOS's 5 % colour layer.
+  sidebar's row. A glass with no corner radius, and a glass of 64 points
+  and more in a window that is not main, are still put together from
+  `TOOLGROUP_BG` and the regular `MATERIAL` tier, with no saturation.
+  Not drawn: the shadow of a glass, glass containers and their spacing,
+  `ext-background-effect-v1` and macOS's 5 % colour layer.
+- Large glass (step 53). A regular glass of 64 points and more, in the
+  main window and with a corner radius, keeps two blurred copies of what
+  is under it beside the sharp capture and mixes them by depth: a Gaussian
+  of 4 points one point inside the edge, 8 at the centre of a shape of 160
+  points and more, read at the point the lens gives; its tone then takes
+  `ctdesign`'s tone delta. A clear glass of that size is the small glass's
+  drawing with a deeper lens. With Reduce Transparency every glass, small
+  or large, is one constant colour, the reduced look of its style over the
+  window's background: 255 and 51 for regular, 64 and 21 for clear. That is
+  a deliberate departure from macOS, whose reduced glass still follows
+  what is behind it: the owner asked for designed solids, not surfaces
+  that are only less transparent, as macOS's are. A glass of exactly 64 points takes the
+  full tone delta with no blur yet, as `ctdesign`'s size rule gives it.
 - Small glass (step 52). A glass region whose shorter side is under
   64 points is `ctdesign`'s Liquid Glass: one capture of what is under it
   at full size, read at half resolution as macOS does, moved inward by the
   lens near the edge, toned by the look of its style, regular or clear, and
   ringed by the rim table from 8 points inside to 1.25 points outside. A
-  window that is not main draws the inactive look, and Reduce Transparency
-  the opaque `TOOLGROUP_BG`, both with the same rim. Differences from
-  macOS: Finder's toolbar capsules are darker than the generic glass (62
-  to 84 where this draws about 74 to 110) and lose lens and rim when the
-  window is not key; clear glass under Reduce Transparency is the regular
-  plate, where macOS draws a dark one; the reference blurs the last point
-  inside the edge and this does not; a glass has no shadow; while a popover
+  window that is not main draws the inactive look. Differences from
+  macOS: Finder's toolbar capsules are darker than the generic glass and
+  lose lens and rim when the window is not key; the reference blurs the
+  last point inside the edge and this does not; a glass has no shadow; while a popover
   grows or Expansion is open a glass is the flat veil of step 49. The
   shader holds the layout of `ctdesign`'s rim table (bins of half a point
   from 8 points inside, 7.5 degrees) until BarrierKit exports it, and
@@ -782,6 +795,23 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   Desktop switch with two Desktops, a drag with no data source, the icon
   on the direct backend, where it is drawn in the frame and never on a
   plane, a second `start_drag` with the same click, and a scale above 1.
+
+- Large glass (step 53, 2026-12-01), on llvmpipe in the box of `vm.sh` at
+  scale 1 with a lab client of 160 and 300 point rounded squares. Nested:
+  the centre over grey 0, 41, 128 and 255 reads 32, 63, 120, 146 in
+  regular dark, 104, 131, 187, 254 in regular light and 32, 71, 154, 255
+  in clear, within 1 of the model; over a black and white step the drawn
+  edge is 20 points wide at the centre and 12 at 40 points deep, where the
+  model gives about 20.5 and 13, and it stays within 1 pixel of the real
+  edge with the step off centre, upright or lying; a glass cut by its
+  window equals the whole one; lines scrolled under it leave no stale
+  pixel; step 52's scene and Fushi's window, menus, popover, sheet and
+  alert are the same bytes as before, but for single pixels of 1 level.
+  Directly on vkms all of it is within 1 level of nested. Not checked: a
+  hardware GPU and its frame time, with four blur passes for each large
+  glass that is recaptured; scale 2 and a fractional scale; a rotated
+  output; a glass so tall that its texture passes the GPU's limit, which
+  freezes the frame; the path taken when the shader does not compile.
 
 - Small glass (step 52, 2026-11-30), on llvmpipe in the box of `vm.sh` at
   scale 1 with a lab client of 140 by 34 capsules and Fushi on BarrierKit

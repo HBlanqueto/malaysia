@@ -22,7 +22,7 @@ pub use material::{Material, POCKET, STRIP, material};
 
 #[derive(Clone)]
 pub struct Programs {
-    blur: GlesTexProgram,
+    pub(in crate::effects) blur: GlesTexProgram,
     finish: GlesTexProgram,
 }
 
@@ -178,11 +178,62 @@ fn texel(texture: &GlesTexture) -> [f32; 2] {
     [1.0 / size.w as f32, 1.0 / size.h as f32]
 }
 
+fn halve<'t>(
+    frame: &mut GlesFrame<'_, '_>,
+    visible: Rectangle<i32, Physical>,
+    slot: &'t mut Option<Textures>,
+    capacity: Size<i32, Physical>,
+    halvings: usize,
+) -> Result<Option<&'t mut Textures>, GlesError> {
+    let holds = |kept: &Textures| {
+        kept.capacity.w >= visible.size.w
+            && kept.capacity.h >= visible.size.h
+            && kept.levels.len() == halvings
+    };
+    let textures = match slot.take().filter(holds) {
+        Some(kept) => kept,
+        None => Textures::new(frame.renderer().as_mut(), capacity, halvings)?,
+    };
+    let textures = slot.insert(textures);
+    let Some((first, rest)) = textures.levels.split_first_mut() else {
+        return Ok(None);
+    };
+    let mut size = halved(visible.size);
+    let mut source = frame.renderer().as_mut().bind(first)?;
+    frame
+        .blit_to(
+            &mut source,
+            visible,
+            Rectangle::from_size(size),
+            TextureFilter::Linear,
+        )
+        .map(drop)?;
+    let mut guard = frame.renderer();
+    let renderer = guard.as_mut();
+    for level in rest.iter_mut() {
+        let next = halved(size);
+        let mut target = renderer.bind(level)?;
+        renderer
+            .blit(
+                &source,
+                &mut target,
+                Rectangle::from_size(size),
+                Rectangle::from_size(next),
+                TextureFilter::Linear,
+            )
+            .map(drop)?;
+        source = target;
+        size = next;
+    }
+    drop(source);
+    Ok(Some(textures))
+}
+
 fn blur_pass(
     renderer: &mut GlesRenderer,
     source: &GlesTexture,
     target: &mut GlesTexture,
-    valid: Size<i32, Physical>,
+    area: Rectangle<i32, Physical>,
     direction: [f32; 2],
     sigma: f32,
     program: &GlesTexProgram,
@@ -194,12 +245,12 @@ fn blur_pass(
         Size::from((size.w, size.h)),
         Transform::Normal,
     )?;
-    let area = Rectangle::from_size(valid);
+    let valid = area.size;
     pass.render_texture_from_to(
         source,
         Rectangle::from_size((f64::from(valid.w), f64::from(valid.h)).into()),
         area,
-        &[area],
+        &[Rectangle::from_size(valid)],
         &[],
         Transform::Normal,
         1.0,
@@ -251,54 +302,19 @@ impl RenderElement<GlesRenderer> for Backdrop {
             .get_or_insert(|| RefCell::new(None::<Textures>))
             .borrow_mut();
         let halvings = self.material.halvings;
-        let holds = |kept: &Textures| {
-            kept.capacity.w >= visible.size.w
-                && kept.capacity.h >= visible.size.h
-                && kept.levels.len() == halvings
-        };
-        let textures = match slot.take().filter(holds) {
-            Some(kept) => kept,
-            None => Textures::new(frame.renderer().as_mut(), self.capacity, halvings)?,
-        };
-        let textures = slot.insert(textures);
-        let Some((first, rest)) = textures.levels.split_first_mut() else {
+        let Some(textures) = halve(frame, visible, &mut slot, self.capacity, halvings)? else {
             return Ok(());
         };
-        let mut size = halved(visible.size);
-        let mut source = frame.renderer().as_mut().bind(first)?;
-        frame
-            .blit_to(
-                &mut source,
-                visible,
-                Rectangle::from_size(size),
-                TextureFilter::Linear,
-            )
-            .map(drop)?;
+        let size = reduced(visible.size, halvings);
         let mut guard = frame.renderer();
         let renderer = guard.as_mut();
-        for level in rest.iter_mut() {
-            let next = halved(size);
-            let mut target = renderer.bind(level)?;
-            renderer
-                .blit(
-                    &source,
-                    &mut target,
-                    Rectangle::from_size(size),
-                    Rectangle::from_size(next),
-                    TextureFilter::Linear,
-                )
-                .map(drop)?;
-            source = target;
-            size = next;
-        }
-        drop(source);
         let sigma = self.material.blur * self.scale as f32 / (1 << halvings) as f32;
         let blurred = &mut textures.levels[halvings - 1];
         blur_pass(
             renderer,
             blurred,
             &mut textures.across,
-            size,
+            Rectangle::from_size(size),
             [1.0, 0.0],
             sigma,
             &self.programs.blur,
@@ -307,7 +323,7 @@ impl RenderElement<GlesRenderer> for Backdrop {
             renderer,
             &textures.across,
             blurred,
-            size,
+            Rectangle::from_size(size),
             [0.0, 1.0],
             sigma,
             &self.programs.blur,

@@ -12,6 +12,7 @@ uniform vec2 frame_down;
 uniform vec2 frame_size;
 uniform float radius;
 uniform float points;
+uniform vec2 level;
 uniform vec4 lens;
 uniform vec4 face;
 uniform vec4 fill;
@@ -31,6 +32,10 @@ uniform vec4 rim_distance_2_1;
 uniform vec4 rim_distance_2_2;
 uniform vec4 rim_distance_2_3;
 uniform vec4 rim_distance_2_4;
+uniform vec4 blur;
+uniform vec4 tone_0;
+uniform vec4 tone_1;
+uniform vec4 tone_2;
 
 float signed_distance(vec2 edge, float corner_radius);
 
@@ -59,11 +64,14 @@ vec3 halved(vec2 position, vec2 target) {
     return mix(upper, lower, blend.y);
 }
 
-vec3 faced(vec3 color) {
-    float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
-    vec3 saturated = clamp(luma + face.z * (color - luma), 0.0, 1.0);
-    vec3 tone = face.y + (face.x - face.y) * saturated * (1.0 - (1.0 - face.w) * luma);
-    return clamp(mix(tone, fill.rgb, fill.a), 0.0, 1.0);
+vec3 copied(vec2 at, vec2 origin) {
+    return texture2D(tex, clamp(origin + at, origin + 0.5, origin + level - 0.5) * texel).rgb;
+}
+
+vec3 blurred(vec2 position, vec2 target, float depth) {
+    vec2 at = coords_at(position, target) / texel * level / valid;
+    float deep = clamp((depth - 1.0) / max(-blur.z - 1.0, 1.0), 0.0, 1.0);
+    return mix(copied(at, vec2(0.0, valid.y)), copied(at, vec2(level.x, valid.y)), deep);
 }
 
 float tent(float at, vec4 knots, vec4 values) {
@@ -74,6 +82,14 @@ float angled(float at, vec4 low, vec4 middle, vec4 high) {
     return tent(at, vec4(0.0, 1.0, 2.0, 3.0), low)
         + tent(at, vec4(4.0, 5.0, 6.0, 7.0), middle)
         + tent(at, vec4(8.0, 9.0, 10.0, 11.0), high);
+}
+
+vec3 faced(vec3 color) {
+    float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+    vec3 saturated = clamp(luma + face.z * (color - luma), 0.0, 1.0);
+    vec3 tone = face.y + (face.x - face.y) * saturated * (1.0 - (1.0 - face.w) * luma);
+    float delta = angled(luma * 8.0, tone_0, tone_1, tone_2) / 255.0;
+    return clamp(mix(tone, fill.rgb, fill.a) + delta, 0.0, 1.0);
 }
 
 float distanced(float at, vec4 b0, vec4 b1, vec4 b2, vec4 b3, vec4 b4) {
@@ -102,7 +118,8 @@ void main() {
     float shift = lens_depth >= 0.0 && lens_depth < 1.0
         ? lens.x * (exp(-lens.z * lens_depth) - lens.w)
         : 0.0;
-    vec3 body = faced(halved(position, position - normal * shift * points));
+    vec2 target = position - normal * shift * points;
+    vec3 body = faced(blur.y > 0.0 ? blurred(position, target, depth) : halved(position, target));
     vec3 backdrop = texture2D(tex, clamp(v_coords, 0.5 * texel, (valid - 0.5) * texel)).rgb;
     vec3 shown = mix(backdrop, body, clamp(edge_distance + 0.5, 0.0, 1.0));
     float outward = -depth;

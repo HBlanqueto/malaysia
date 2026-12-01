@@ -544,9 +544,13 @@ impl Effects {
         for (rect, id, material, radius, blurs, style) in effects.chain(strips) {
             let shorter = rect.size.w.min(rect.size.h) as f32;
             let glass = style
-                .filter(|_| cut.expansion == 1.0 && blur::glass::unblurred(shorter))
-                .zip(self.glass.as_ref());
-            if let Some((style, program)) = glass {
+                .filter(|_| {
+                    cut.expansion == 1.0
+                        && (blur::glass::unblurred(shorter) || (cut.main && radius > 0))
+                })
+                .zip(self.glass.as_ref())
+                .zip(self.blur.as_ref());
+            if let Some(((style, program), programs)) = glass {
                 let shape = self.shape(
                     placed(rect, surface.loc, origin, scale, 1.0),
                     radius as f32 * scale as f32,
@@ -569,6 +573,7 @@ impl Effects {
                             shorter,
                         ),
                         program: program.clone(),
+                        blur: programs.blur.clone(),
                     })
                 }));
                 continue;
