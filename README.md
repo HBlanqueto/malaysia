@@ -15,8 +15,8 @@ wlr-layer-shell's Background layer, `malaysia-wallpaper`, is the wallpaper of
 every Desktop; no other program may be the wallpaper. A BarrierKit app that
 asks for it through `limitless_effects_v1` gets a material or a glass behind
 that part of its window, of its bars or of a popup: what is under it blurred
-and veiled, cut to the corner the app gives. Only the `sidebar` material is
-measured on macOS. With Reduce Transparency each of those parts is an opaque
+and veiled, cut to the corner the app gives. The sidebar, menus, popovers,
+tooltips and sheets use macOS's measured values. With Reduce Transparency each of those parts is an opaque
 fill of its kind instead. What scrolls under such an app's bars is blurred
 and toned, as under a Finder bar, and a popover grows from its button with
 macOS's spring. Through `limitless_focus_manager_v1` it tells

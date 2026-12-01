@@ -285,16 +285,15 @@ screenshots to `dir`). What only real hardware can prove is marked here as
 
 - The materials (steps 47 and 49). `limitless_effects_v1` draws a material
   or a glass behind the regions a surface asks for: a window's own surface,
-  its subsurfaces and its popups, each region cut to its own radius. Only
-  the sidebar is measured on macOS. The menu, popover, sheet, tooltip, HUD
-  and glass rows are put together from existing `ctdesign` tokens (the
-  kind's colour, the opacity and the blur of a `MATERIAL` tier, no
-  saturation) until `material-<kind>` tokens exist. The other eight
-  materials draw the sidebar's row, clear glass is drawn as regular, dark
-  glass is `TOOLGROUP_BG_DARK` at the regular tier's opacity because that
-  token is opaque, and the HUD has no opaque solid.
-  The menu and popover rows are too opaque: at the thick tier's 80 % a
-  menu barely shows what is under it, where macOS's is clearly see-through.
+  its subsurfaces and its popups, each region cut to its own radius. The
+  sidebar, the menu, the popover, the tooltip, the sheet and the HUD read
+  `ctdesign`'s measured rows: for all but the sidebar these are
+  `NSVisualEffectView`'s materials, while a real menu or popover of
+  macOS 27 is glass (step 55). A sheet does not blur: it is its veil,
+  opaque in light and 90 % in dark. The other eight materials draw the
+  sidebar's row. The glass row is still put together from `TOOLGROUP_BG`
+  and the regular `MATERIAL` tier, with no saturation, and clear glass is
+  drawn as regular, until step 52.
   Not drawn: the glass objects (lens, rim, specular, shadow), glass
   containers and their spacing, `ext-background-effect-v1` and macOS's 5 %
   colour layer. The scroll edge (step 51) is the strip of a surface along
@@ -322,15 +321,16 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   not main too, a combination macOS's measurements do not cover. The
   sidebar's is 247 and 20, the solid of the SwiftUI sidebar under the
   system switch, which BarrierKit's ink is fitted to; the `sidebar`
-  material itself measures 246 and 56. The sheet's is macOS's, 255 and 30.
-  Menu and popover (255 and 25, against 236 or 234 and 50 or 44), the
-  tooltip (250 and 40, macOS's solid with Increase Contrast too, against
-  246 and 56) and the HUD (30 in both schemes, against 228 and 38) are off
-  until `ctdesign` has a reduced token for each. Only the fill is the
+  material itself measures 246 and 56. The menu's (236 and 50), the
+  popover's (234 and 44), the tooltip's (246 and 56), the HUD's (228 and
+  38) and the sheet's (255 and 30) are macOS's. With `contrast` the same
+  fills are drawn, not macOS's Increase Contrast ones (a dark menu is 50
+  where macOS's is 20): the store's two switches are read as one. Only the
+  fill is the
   compositor's: the outline, the rim and the shadow of a menu, a sheet or a
   toolbar group are the client's. Expansion's strip stays its 40 % tint
-  with no blur. The solid of a window that is not main is measured for the
-  sidebar only.
+  with no blur. The solid of a window that is not main is each row's
+  measured inactive colour.
   A region turns from the solid to the blur when Expansion or the
   full-screen growth ends. Any client may ask for it, though the protocol
   is meant for BarrierKit's. Its cost on the GPU is not measured: each
@@ -741,6 +741,18 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   scale, so it loses a few pixels of height the first time its state changes.
 
 ## Not verified
+
+- The measured materials (2026-11-30), nested on llvmpipe in the box of
+  `vm.sh` at scale 1 with Fushi on BarrierKit `ca36bcf6`: a window with no
+  popup is pixel-identical before and after, light and dark. A context menu
+  over flat wallpapers, read clear of the window's shadow: over black, mid
+  grey and white it reads 178, 213 and 238 in light and 32, 66 and 104 in
+  dark, where the measured mix gives 178, 213, 237 and 32, 66, 103; over a
+  purple of 184, 88, 237 it reads 238, 193, 238 and 104, 43, 104. With Reduce
+  Transparency the menu reads 236 and 50, the popover 234 and 44, the
+  alert 255 and 30. Not checked: the tooltip and the HUD, the inactive
+  solids, macOS's 5 % colour layer, a fractional scale, a hardware GPU and
+  directly on DRM.
 
 - A popover appears (step 54, 2026-11-30), nested on llvmpipe in the box of
   `vm.sh` at scale 1 with Fushi on BarrierKit `35d59799`, captured about

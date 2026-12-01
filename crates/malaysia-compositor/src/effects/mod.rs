@@ -523,7 +523,7 @@ impl Effects {
                 _ => self.shape(area, radius as f32 * (scale * cut.expansion) as f32),
             };
             let flat = material.flat(self.transparency_reduced);
-            frame.extend(match (&self.backdrop, blurs) {
+            frame.extend(match (&self.backdrop, blurs && material.blur > 0.0) {
                 (Some(programs), true) => Some(Element::Backdrop(Backdrop {
                     id: id.clone(),
                     commit: regions.commit,

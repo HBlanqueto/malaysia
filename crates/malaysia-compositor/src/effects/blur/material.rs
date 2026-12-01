@@ -46,7 +46,7 @@ const SIDEBAR: [Material; 2] = [
         cap: ctdesign::MATERIAL_SIDEBAR_CAP_LIGHT,
         floor: 0.0,
         solid: ctdesign::MATERIAL_SIDEBAR_INACTIVE_LIGHT,
-        reduced: ctdesign::SIDEBAR_LIGHT_OPAQUE,
+        reduced: ctdesign::MATERIAL_SIDEBAR_REDUCED_LIGHT,
         edge: Some(Edge {
             near: ctdesign::MATERIAL_SIDEBAR_EDGE_NEAR_LIGHT,
             near_length: ctdesign::MATERIAL_SIDEBAR_EDGE_NEAR_LENGTH_LIGHT,
@@ -62,7 +62,7 @@ const SIDEBAR: [Material; 2] = [
         cap: 1.0,
         floor: ctdesign::MATERIAL_SIDEBAR_FLOOR_DARK,
         solid: ctdesign::MATERIAL_SIDEBAR_INACTIVE_DARK,
-        reduced: ctdesign::SIDEBAR_DARK_OPAQUE,
+        reduced: ctdesign::MATERIAL_SIDEBAR_REDUCED_DARK,
         edge: Some(Edge {
             near: ctdesign::MATERIAL_SIDEBAR_EDGE_NEAR_DARK,
             near_length: ctdesign::MATERIAL_SIDEBAR_EDGE_NEAR_LENGTH_DARK,
@@ -73,30 +73,33 @@ const SIDEBAR: [Material; 2] = [
     },
 ];
 
-const fn veiled(
+const fn measured(
+    blur: f32,
+    saturation: [f32; 2],
     veils: [Rgba; 2],
+    cap: [f32; 2],
+    floor: [f32; 2],
     solids: [Rgba; 2],
     reduced: [Rgba; 2],
-    tier: MaterialThickness,
 ) -> [Material; 2] {
     [
         Material {
-            blur: tier.blur,
-            saturation: 1.0,
+            blur,
+            saturation: saturation[0],
             veil: veils[0],
-            cap: 1.0,
-            floor: 0.0,
+            cap: cap[0],
+            floor: floor[0],
             solid: solids[0],
             reduced: reduced[0],
             edge: None,
             halvings: HALVINGS,
         },
         Material {
-            blur: tier.blur,
-            saturation: 1.0,
+            blur,
+            saturation: saturation[1],
             veil: veils[1],
-            cap: 1.0,
-            floor: 0.0,
+            cap: cap[1],
+            floor: floor[1],
             solid: solids[1],
             reduced: reduced[1],
             edge: None,
@@ -112,62 +115,155 @@ const fn at(color: Rgba, tier: MaterialThickness) -> Rgba {
     }
 }
 
-const MENU: [Material; 2] = veiled(
+const MENU: [Material; 2] = measured(
+    ctdesign::MATERIAL_MENU_BLUR,
     [
-        at(ctdesign::MENU_LIGHT.bg, MATERIAL.thick),
-        at(ctdesign::MENU_DARK.bg, MATERIAL.thick),
+        ctdesign::MATERIAL_MENU_SATURATION_LIGHT,
+        ctdesign::MATERIAL_MENU_SATURATION_DARK,
     ],
     [
-        ctdesign::MENU_LIGHT_OPAQUE.bg,
-        ctdesign::MENU_DARK_OPAQUE.bg,
+        ctdesign::MATERIAL_MENU_TINT_LIGHT,
+        ctdesign::MATERIAL_MENU_TINT_DARK,
     ],
     [
-        ctdesign::MENU_LIGHT_OPAQUE.bg,
-        ctdesign::MENU_DARK_OPAQUE.bg,
+        ctdesign::MATERIAL_MENU_CAP_LIGHT,
+        ctdesign::MATERIAL_MENU_CAP_DARK,
     ],
-    MATERIAL.thick,
+    [
+        ctdesign::MATERIAL_MENU_FLOOR_LIGHT,
+        ctdesign::MATERIAL_MENU_FLOOR_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_MENU_INACTIVE_LIGHT,
+        ctdesign::MATERIAL_MENU_INACTIVE_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_MENU_REDUCED_LIGHT,
+        ctdesign::MATERIAL_MENU_REDUCED_DARK,
+    ],
 );
 
-const SHEET: [Material; 2] = veiled(
+const POPOVER: [Material; 2] = measured(
+    ctdesign::MATERIAL_POPOVER_BLUR,
     [
-        at(ctdesign::DIALOG_SOLID_LIGHT, MATERIAL.thick),
-        at(ctdesign::DIALOG_SOLID_DARK, MATERIAL.thick),
-    ],
-    [ctdesign::DIALOG_SOLID_LIGHT, ctdesign::DIALOG_SOLID_DARK],
-    [ctdesign::BG_WINDOW_LIGHT, ctdesign::BG_WINDOW_DARK],
-    MATERIAL.thick,
-);
-
-const HUD_OPAQUE: Rgba = Rgba {
-    a: 1.0,
-    ..ctdesign::HUD_BACKGROUND
-};
-
-const HUD: [Material; 2] = veiled(
-    [ctdesign::HUD_BACKGROUND, ctdesign::HUD_BACKGROUND],
-    [ctdesign::HUD_BACKGROUND, ctdesign::HUD_BACKGROUND],
-    [HUD_OPAQUE, HUD_OPAQUE],
-    MATERIAL.regular,
-);
-
-const TOOL_TIP: [Material; 2] = veiled(
-    [ctdesign::TOOLTIP.bg_light, ctdesign::TOOLTIP.bg_dark],
-    [
-        ctdesign::TOOLTIP.bg_contrast_light,
-        ctdesign::TOOLTIP.bg_contrast_dark,
+        ctdesign::MATERIAL_POPOVER_SATURATION_LIGHT,
+        ctdesign::MATERIAL_POPOVER_SATURATION_DARK,
     ],
     [
-        ctdesign::TOOLTIP.bg_contrast_light,
-        ctdesign::TOOLTIP.bg_contrast_dark,
+        ctdesign::MATERIAL_POPOVER_TINT_LIGHT,
+        ctdesign::MATERIAL_POPOVER_TINT_DARK,
     ],
-    MATERIAL.regular,
+    [
+        ctdesign::MATERIAL_POPOVER_CAP_LIGHT,
+        ctdesign::MATERIAL_POPOVER_CAP_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_POPOVER_FLOOR_LIGHT,
+        ctdesign::MATERIAL_POPOVER_FLOOR_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_POPOVER_INACTIVE_LIGHT,
+        ctdesign::MATERIAL_POPOVER_INACTIVE_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_POPOVER_REDUCED_LIGHT,
+        ctdesign::MATERIAL_POPOVER_REDUCED_DARK,
+    ],
 );
 
-const GLASS: [Material; 2] = veiled(
+const SHEET: [Material; 2] = measured(
+    ctdesign::MATERIAL_SHEET_BLUR,
+    [
+        ctdesign::MATERIAL_SHEET_SATURATION_LIGHT,
+        ctdesign::MATERIAL_SHEET_SATURATION_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_SHEET_TINT_LIGHT,
+        ctdesign::MATERIAL_SHEET_TINT_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_SHEET_CAP_LIGHT,
+        ctdesign::MATERIAL_SHEET_CAP_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_SHEET_FLOOR_LIGHT,
+        ctdesign::MATERIAL_SHEET_FLOOR_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_SHEET_INACTIVE_LIGHT,
+        ctdesign::MATERIAL_SHEET_INACTIVE_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_SHEET_REDUCED_LIGHT,
+        ctdesign::MATERIAL_SHEET_REDUCED_DARK,
+    ],
+);
+
+const HUD_WINDOW: [Material; 2] = measured(
+    ctdesign::MATERIAL_HUD_WINDOW_BLUR,
+    [
+        ctdesign::MATERIAL_HUD_WINDOW_SATURATION_LIGHT,
+        ctdesign::MATERIAL_HUD_WINDOW_SATURATION_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_HUD_WINDOW_TINT_LIGHT,
+        ctdesign::MATERIAL_HUD_WINDOW_TINT_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_HUD_WINDOW_CAP_LIGHT,
+        ctdesign::MATERIAL_HUD_WINDOW_CAP_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_HUD_WINDOW_FLOOR_LIGHT,
+        ctdesign::MATERIAL_HUD_WINDOW_FLOOR_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_HUD_WINDOW_INACTIVE_LIGHT,
+        ctdesign::MATERIAL_HUD_WINDOW_INACTIVE_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_HUD_WINDOW_REDUCED_LIGHT,
+        ctdesign::MATERIAL_HUD_WINDOW_REDUCED_DARK,
+    ],
+);
+
+const TOOL_TIP: [Material; 2] = measured(
+    ctdesign::MATERIAL_TOOL_TIP_BLUR,
+    [
+        ctdesign::MATERIAL_TOOL_TIP_SATURATION_LIGHT,
+        ctdesign::MATERIAL_TOOL_TIP_SATURATION_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_TOOL_TIP_TINT_LIGHT,
+        ctdesign::MATERIAL_TOOL_TIP_TINT_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_TOOL_TIP_CAP_LIGHT,
+        ctdesign::MATERIAL_TOOL_TIP_CAP_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_TOOL_TIP_FLOOR_LIGHT,
+        ctdesign::MATERIAL_TOOL_TIP_FLOOR_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_TOOL_TIP_INACTIVE_LIGHT,
+        ctdesign::MATERIAL_TOOL_TIP_INACTIVE_DARK,
+    ],
+    [
+        ctdesign::MATERIAL_TOOL_TIP_REDUCED_LIGHT,
+        ctdesign::MATERIAL_TOOL_TIP_REDUCED_DARK,
+    ],
+);
+
+const GLASS: [Material; 2] = measured(
+    MATERIAL.regular.blur,
+    [1.0, 1.0],
     [
         ctdesign::TOOLGROUP_BG_LIGHT,
         at(ctdesign::TOOLGROUP_BG_DARK, MATERIAL.regular),
     ],
+    [1.0, 1.0],
+    [0.0, 0.0],
     [
         ctdesign::TOOLGROUP_BG_LIGHT_OPAQUE,
         ctdesign::TOOLGROUP_BG_DARK_OPAQUE,
@@ -176,7 +272,6 @@ const GLASS: [Material; 2] = veiled(
         ctdesign::TOOLGROUP_BG_LIGHT_OPAQUE,
         ctdesign::TOOLGROUP_BG_DARK_OPAQUE,
     ],
-    MATERIAL.regular,
 );
 
 const fn pocket(scale: f32, offset: f32, reduced: Rgba) -> Material {
@@ -225,9 +320,10 @@ impl Material {
 
 pub fn material(kind: Kind, dark: bool) -> Material {
     (match kind {
-        Kind::Material(Wire::Menu | Wire::Popover) => MENU,
+        Kind::Material(Wire::Menu) => MENU,
+        Kind::Material(Wire::Popover) => POPOVER,
         Kind::Material(Wire::Sheet) => SHEET,
-        Kind::Material(Wire::HudWindow) => HUD,
+        Kind::Material(Wire::HudWindow) => HUD_WINDOW,
         Kind::Material(Wire::ToolTip) => TOOL_TIP,
         Kind::Material(_) => SIDEBAR,
         Kind::Glass => GLASS,
