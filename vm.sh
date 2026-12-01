@@ -11,7 +11,7 @@ in_box() { podman exec -w /work "$NAME" "$@"; }
 up() {
 	podman machine list --format '{{.Running}}' | grep -q true || podman machine start
 	card=$(podman machine ssh "sudo modprobe vkms enable_writeback=1 enable_cursor=1 enable_overlay=1; until [ -e $VKMS ]; do sleep 0.2; done; sudo chmod 666 $VKMS; readlink -f $VKMS")
-	podman container exists "$NAME" || podman run -d --init --name "$NAME" -p 127.0.0.1:5901:5900 --device "$card" \
+	podman container exists "$NAME" || podman run -d --init --shm-size=1g --name "$NAME" -p 127.0.0.1:5901:5900 --device "$card" \
 		-v "$REPO":/work -v malaysia-nix:/nix -v malaysia-cache:/cache -w /work \
 		-e CARGO_TARGET_DIR=/cache/target -e LIBGL_ALWAYS_SOFTWARE=1 -e LIBSEAT_BACKEND=noop \
 		-e NIX_CONFIG="experimental-features = nix-command flakes" \

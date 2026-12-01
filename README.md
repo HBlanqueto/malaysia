@@ -277,6 +277,11 @@ and a headless desktop:
 ./vm.sh test shots             # the NixOS machine check, with screenshots
 ```
 
+The box is created with 1 GB of shared memory, because a headless compositor
+keeps the `wl_shm` buffers of its output there and the default 64 MB fills up
+with a few of them. A box made before that keeps 64 MB until it is created
+again.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
