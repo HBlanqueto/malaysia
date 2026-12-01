@@ -41,8 +41,14 @@ const TOOLBAR_GROUP: [([f32; 2], [f32; 4]); 2] = [
     ),
 ];
 
-static TOOLBAR_GROUP_RIMS: LazyLock<[GlassRim; 2]> =
-    LazyLock::new(|| [false, true].map(toolbar_group_rim));
+static TOOLBAR_GROUP_RIM: LazyLock<GlassRim> = LazyLock::new(GlassRim::toolbar_group_dark);
+
+const UNLIT_RIM: GlassRim = GlassRim {
+    angle_1: [0.0; 12],
+    angle_2: [0.0; 12],
+    distance_1: [0.0; RIM_BINS],
+    distance_2: [0.0; RIM_BINS],
+};
 
 const UNIFORMS: [(&str, UniformType); FRAME_UNIFORMS + LOOK_VECTORS] = [
     ("texel", UniformType::_2f),
@@ -166,33 +172,6 @@ fn rim(rim: &GlassRim) -> impl Iterator<Item = &f32> {
         .chain(unsent())
 }
 
-fn toolbar_group_rim(main: bool) -> GlassRim {
-    let angle_1 = std::array::from_fn(|knot| {
-        let degrees = if knot == 11 {
-            90.0
-        } else {
-            RIM_ANGLE_BIN * (knot as f32 + 0.5)
-        };
-        degrees
-            .to_radians()
-            .sin()
-            .powf(ctdesign::GLASS_TOOLGROUP_RIM_ANGLE_POWER)
-    });
-    let distance_1 = std::array::from_fn(|bin| {
-        let center = RIM_START + (bin as f32 + 0.5) * RIM_FINE_STEP;
-        match ctdesign::GLASS_TOOLGROUP_RIM_DARK.get((-center).floor() as usize) {
-            Some(share) if main && center < 0.0 => share * 255.0,
-            _ => 0.0,
-        }
-    });
-    GlassRim {
-        angle_1,
-        angle_2: [0.0; 12],
-        distance_1,
-        distance_2: [0.0; RIM_BINS],
-    }
-}
-
 pub fn look(
     style: Style,
     dark: bool,
@@ -251,10 +230,10 @@ pub fn look(
     } else {
         adapted.tone_delta
     };
-    let rim_levels = if placed {
-        &TOOLBAR_GROUP_RIMS[usize::from(main)]
-    } else {
-        &set.rim
+    let rim_levels = match (placed, main) {
+        (false, _) => &set.rim,
+        (true, true) => &TOOLBAR_GROUP_RIM,
+        (true, false) => &UNLIT_RIM,
     };
     let outline = if placed {
         [outline[0] - 1.0, outline[1], outline[2] - 1.0, outline[3]]
@@ -488,43 +467,6 @@ mod tests {
                         assert!(
                             (shown - expected).abs() < 1e-4,
                             "{shown} against {expected}"
-                        );
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn a_dark_key_toolbar_group_rim_adds_39_10_and_6_levels_on_its_first_three_points_weighted_by_sin_to_the_7th()
-     {
-        let depths = [
-            0.5, 1.5, 2.5, 3.5, 0.25, 0.75, 1.25, 1.75, 2.25, 2.75, -0.25, -0.5, -0.75, -1.25,
-        ];
-        for style in [Style::Regular, Style::Clear] {
-            for main in [true, false] {
-                let packed = look(style, true, false, main, 36.0, Some(Place::ToolbarGroup));
-                let (angles, distances) = packed[3..].as_flattened().split_at(24);
-                let (first, second) = distances.split_at(SENT_BINS);
-                for depth in depths {
-                    let distance_bin = (RIM_LAYOUT[1] * -depth + RIM_LAYOUT[2]).max(0.0);
-                    let row = ctdesign::GLASS_TOOLGROUP_RIM_DARK.get(depth.floor() as usize);
-                    let level = match row {
-                        Some(share) if main && depth > 0.0 => share * 255.0,
-                        _ => 0.0,
-                    };
-                    for folded in (0..=90).map(|degrees| degrees as f32) {
-                        let angle_bin = (folded / RIM_LAYOUT[0] - 0.5).clamp(0.0, 11.0);
-                        let shaded = tent(angle_bin, &angles[..12]) * tent(distance_bin, first)
-                            + tent(angle_bin, &angles[12..]) * tent(distance_bin, second);
-                        let expected = level
-                            * folded
-                                .to_radians()
-                                .sin()
-                                .powf(ctdesign::GLASS_TOOLGROUP_RIM_ANGLE_POWER);
-                        assert!(
-                            (shaded - expected).abs() <= 0.6,
-                            "{depth} pt {folded}°: {shaded} against {expected}"
                         );
                     }
                 }

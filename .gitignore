@@ -4,3 +4,4 @@
 /.direnv
 
 /.cargo/config.toml
+.DS_Store

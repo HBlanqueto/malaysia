@@ -11,6 +11,7 @@ mod strip;
 use std::cell::{RefCell, RefMut};
 
 use limitless::server::effects::limitless_effects_v1::limitless_scroll_edge_effect_v1::Edge;
+use limitless::server::effects::limitless_effects_v1::limitless_visual_effect_v1::Material as Wire;
 use smithay::backend::renderer::element::solid::SolidColorRenderElement;
 use smithay::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, render_elements_from_surface_tree,
@@ -22,7 +23,9 @@ use smithay::backend::renderer::utils::CommitCounter;
 use smithay::desktop::{PopupManager, Window};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{FrameExtents, Logical, Physical, Point, Rectangle, Size};
-use smithay::wayland::compositor::{SurfaceData, TraversalAction, with_surface_tree_downward};
+use smithay::wayland::compositor::{
+    SurfaceData, TraversalAction, with_states, with_surface_tree_downward,
+};
 
 pub use badge::Badge;
 pub use blur::Backdrop;
@@ -90,12 +93,17 @@ const SHEET_SHADOW: [ctdesign::BoxShadow; 2] = [
     ctdesign::GLASS_SHEET_DARK_SHADOW,
 ];
 
+const ALERT_SHADOW: [ctdesign::BoxShadow; 2] = [
+    ctdesign::GLASS_ALERT_LIGHT_SHADOW,
+    ctdesign::GLASS_ALERT_DARK_SHADOW,
+];
+
 #[derive(Clone, Copy, PartialEq)]
 struct Look {
     size: Size<i32, Physical>,
     radius: f32,
     main: bool,
-    sheet: bool,
+    shadow: ctdesign::BoxShadow,
     expansion: f64,
     style: CommitCounter,
 }
@@ -327,17 +335,37 @@ impl Effects {
         let mut bounds: Rectangle<i32, Physical> = geometry.to_physical_precise_round(scale);
         bounds.loc += desktop_offset;
         bounds.size = bounds.size.to_f64().upscale(expansion).to_i32_round();
-        let radius = if square { 0.0 } else { corner_radius(surface) };
+        let sheet = sheet_parent(window).is_some();
+        let panel = sheet
+            .then(|| with_states(surface, effects::committed))
+            .filter(|panel| {
+                matches!(
+                    panel.kind,
+                    Some(effects::Kind::Material(Wire::Sheet | Wire::Alert))
+                ) && panel.rects.contains(&window.geometry())
+            });
+        let radius = match (square, panel) {
+            (true, _) => 0.0,
+            (false, Some(panel)) => panel.radius as f32,
+            _ => corner_radius(surface),
+        };
         let shape = self.shape(bounds, radius * (scale * expansion) as f32);
         let width = pixels(f64::from(ctdesign::FRAME_LINE_WIDTH), scale);
-        let sheet = sheet_parent(window).is_some();
+        let window_shadow = match (panel.and_then(|panel| panel.kind), sheet, main) {
+            (Some(effects::Kind::Material(Wire::Alert)), ..) => {
+                ALERT_SHADOW[usize::from(self.dark)]
+            }
+            (_, true, _) => SHEET_SHADOW[usize::from(self.dark)],
+            (_, _, true) => self.shadow_scheme.main,
+            _ => self.shadow_scheme.inactive,
+        };
         let drawn = drawn(
             window,
             Look {
                 size: shape.bounds.size,
                 radius: shape.radius,
                 main,
-                sheet,
+                shadow: window_shadow,
                 expansion,
                 style: self.style,
             },
@@ -368,22 +396,14 @@ impl Effects {
                 frame,
             );
         }
-        let (outline, inner_line, mut window_shadow) = if main {
-            (
-                self.lines_scheme.outer,
-                self.lines_scheme.inner,
-                self.shadow_scheme.main,
-            )
+        let (outline, inner_line) = if main {
+            (self.lines_scheme.outer, self.lines_scheme.inner)
         } else {
             (
                 self.lines_scheme.outer_inactive,
                 self.lines_scheme.inner_inactive,
-                self.shadow_scheme.inactive,
             )
         };
-        if sheet {
-            window_shadow = SHEET_SHADOW[usize::from(self.dark)];
-        }
         match title {
             Some(Title::Centred) => self.push_title(renderer, surface, shape.bounds, scale, frame),
             Some(Title::Below) => self.push_caption(renderer, window, shape.bounds, scale, frame),
