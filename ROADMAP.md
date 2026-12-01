@@ -410,10 +410,13 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   the material after its first picture would show whole, then grow.
 - When an app closes its own menu, the keyboard focus returns to the menu's
   parent at once, so a menu opened in the same instant by another button is
-  accepted. The pointer's grab still ends on the next pointer event, whose
-  motion is dropped: a press that follows one single motion goes to where the
-  pointer was when the menu opened. A menu opened from a popup that has no
-  grab is still refused.
+  accepted, and the pointer's grab ends at once too: the pointer enters what
+  is under it without waiting for a motion. A popup destroyed before one
+  opened from it is a protocol error at that request, as in wlroots. A menu
+  opened from a popup that has no grab is still refused. A popup with no
+  grab that goes away under the pointer leaves the pointer on it until the
+  next motion, and a grabbing popup that is unmapped but not destroyed keeps
+  its grab.
 - Placement: macOS cascades per app; here the cascade is per Desktop, for any
   client. Where the cascade starts again is not measured on macOS; ours starts
   each axis again on its own. The first window's quarter of free height comes
@@ -744,8 +747,10 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   every 20 ms from the compositor's output: Edit Tags first shows small and
   faint, grows for about 130 ms with its opacity following and is still by
   about 340 ms after the press, light and dark; the toolbar's action menu
-  appears whole in one frame. Not checked: the timing against macOS (the
-  box does not keep a steady frame rate), a popover the compositor had to
+  appears whole in one frame. In three more runs every frame from the
+  popover's first one differs from the one before, so no frame is held.
+  Not checked: the timing against macOS (the box does not keep a steady
+  frame rate, and one capture can take 100 ms under load), a popover the compositor had to
   flip, Reduce Motion, two popovers at once, one opened during a slide or
   in Expansion, a fractional scale, a hardware GPU and directly on DRM.
 
@@ -774,8 +779,13 @@ screenshots to `dir`). What only real hardware can prove is marked here as
 - A menu that replaces another (2026-11-30), nested, with Fushi: the Edit
   Tags popover, then the same button, then the action menu, then the Group
   menu each open with no `popup_done`, Escape closes the last and Go to
-  Folder's shortcut reaches the window. Not checked: a submenu closed by
-  its app, an app that ends with a menu open, GTK and Qt apps.
+  Folder's shortcut reaches the window. After Escape closes a menu, one
+  motion and a press land on the button under the pointer, and the window
+  is sent a motion in the same instant as the keyboard; Escape in a submenu
+  closes it and leaves its menu open; Fushi ended with a menu open leaves
+  the compositor running. Not checked: GTK and Qt apps, above all nested
+  menus closed parent first, a menu closed while a button is held, and
+  libinput directly on DRM.
 
 - The materials and the glass (step 49, 2026-11-30), nested on llvmpipe in
   the box of `vm.sh` at scale 1, light and dark, with BarrierKit `cb88688c`

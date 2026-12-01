@@ -1,4 +1,5 @@
 use smithay::backend::allocator::dmabuf::Dmabuf;
+use smithay::backend::input::InputTime;
 use smithay::backend::renderer::ImportDma;
 use smithay::backend::renderer::utils::on_commit_buffer_handler;
 use smithay::desktop::{
@@ -196,6 +197,11 @@ impl XdgShellHandler for State {
             && let Some(parent) = surface.get_parent_surface()
         {
             keyboard.set_focus(self, Some(parent), SERIAL_COUNTER.next_serial());
+        }
+        self.popups.cleanup();
+        let pointer = self.seat.get_pointer().unwrap();
+        if pointer.with_grab(|_, grab| grab.is::<PopupPointerGrab<State>>()) == Some(true) {
+            self.move_pointer(pointer.current_location(), InputTime::now());
         }
         self.needs_redraw = true;
     }
