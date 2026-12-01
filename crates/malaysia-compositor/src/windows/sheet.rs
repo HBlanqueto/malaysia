@@ -1,5 +1,6 @@
 use smithay::desktop::{Space, Window};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::utils::IsAlive;
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::XdgToplevelSurfaceData;
 use smithay::wayland::shell::xdg::dialog::ToplevelDialogHint;
@@ -27,4 +28,12 @@ pub fn main_window(desktop: &Space<Window>) -> Option<&Window> {
         main = parent;
     }
     Some(main)
+}
+
+pub fn modal_child(desktop: &Space<Window>, parent: &Window) -> Option<Window> {
+    let surface = parent.toplevel().unwrap().wl_surface();
+    desktop
+        .elements()
+        .find(|window| window.alive() && sheet_parent(window).as_ref() == Some(surface))
+        .cloned()
 }

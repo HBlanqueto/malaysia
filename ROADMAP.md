@@ -367,8 +367,9 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   its shadow, its frame lines and its live materials, and for the app,
   which is told it is still active. The keyboard stays with the sheet. An
   alert is a sheet here, with the sheet's shadow and the window's corner,
-  until BarrierKit says which it is. A sheet is not kept above its parent:
-  a click on the parent raises it over its sheet. The tiling and full
+  until BarrierKit says which it is. A sheet stays above its parent: a
+  click on the parent raises the sheet with it and the keyboard goes to
+  the sheet; the sheet does not move with its parent. The tiling and full
   screen keys act on the sheet, and Expansion shows it as a window of its
   own. A GTK or Qt dialog that is modal and has a parent gets the sheet's
   shadow too.
@@ -833,13 +834,17 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   a sheet opened from a menu, whose grab may still hold the keyboard, so
   that the parent is drawn main but not told it is active until the next
   click; whether the parent draws one frame as not active when the sheet
-  opens; another window between a sheet and its parent; a sheet over a
-  tiled or full screen parent; a GTK or Qt modal dialog and the order of
-  its requests; a sheet of a sheet, where only the last parent is main; a
-  hint that changes on a mapped window; a sheet whose parent is on another
-  Desktop; the shadow beside a sheet and on a brighter ground in dark; a
-  scale above 1; a window that is active but does not hold the keyboard,
-  inside BarrierKit.
+  opens; another window between a sheet and its parent, which a click on
+  the sheet leaves there; a parent that returns from full screen or a
+  split to the Desktop of its sheet while Expansion is open or that
+  Desktop is hidden, which is mapped over the sheet until it is focused;
+  two sheets of one parent, where only the lower one is raised; a sheet
+  over a tiled or full screen parent; a GTK or Qt modal dialog and the
+  order of its requests; a sheet of a sheet, where only the last parent is
+  main; a hint that changes on a mapped window; a sheet whose parent is on
+  another Desktop, which then takes the keyboard; the shadow beside a
+  sheet and on a brighter ground in dark; a scale above 1; a window that
+  is active but does not hold the keyboard, inside BarrierKit.
 
 - The toolbar place and the inspector material (step 57, 2026-12-01),
   nested on llvmpipe in the box of `vm.sh` at scale 1, with BarrierKit's
