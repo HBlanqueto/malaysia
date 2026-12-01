@@ -22,7 +22,7 @@ use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::backend::ClientData;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::render_elements;
-use smithay::utils::{Logical, Physical, Point, Rectangle, Size};
+use smithay::utils::{IsAlive, Logical, Physical, Point, Rectangle, Size};
 use smithay::wayland::compositor::{CompositorClientState, CompositorState, SurfaceData};
 use smithay::wayland::dmabuf::DmabufState;
 use smithay::wayland::selection::data_device::DataDeviceState;
@@ -438,6 +438,11 @@ impl Backend {
     }
 }
 
+pub struct DndIcon {
+    pub surface: WlSurface,
+    pub offset: Point<i32, Logical>,
+}
+
 pub struct State {
     pub display_handle: DisplayHandle,
     pub loop_handle: LoopHandle<'static, State>,
@@ -466,6 +471,7 @@ pub struct State {
     pub frame_pending: bool,
     pub suppressed_keys: Vec<Keycode>,
     pub cursor_status: CursorImageStatus,
+    pub dnd_icon: Option<DndIcon>,
     pub frame_elements: Vec<Element>,
     pub wallpaper_sample: Option<Sample>,
     pub wallpaper_changed: bool,
@@ -513,16 +519,30 @@ impl State {
             pointer,
             layers: &layers,
         };
+        if let Backend::Drm(drm) = &mut self.backend {
+            drm.push_cursor(
+                &self.output,
+                &self.cursor_status,
+                pointer,
+                &mut self.frame_elements,
+            );
+        }
+        if let Some(icon) = self.dnd_icon.as_ref().filter(|icon| icon.surface.alive()) {
+            let scale = self.output.current_scale().fractional_scale();
+            self.frame_elements
+                .extend(render_elements_from_surface_tree::<_, Element>(
+                    self.backend.renderer(),
+                    &icon.surface,
+                    (pointer + icon.offset.to_f64())
+                        .to_physical(scale)
+                        .to_i32_round(),
+                    scale,
+                    1.0,
+                    Kind::Unspecified,
+                ));
+        }
         let rendered = match &mut self.backend {
-            Backend::Drm(drm) => {
-                drm.push_cursor(
-                    &self.output,
-                    &self.cursor_status,
-                    pointer,
-                    &mut self.frame_elements,
-                );
-                drm.render(row, &self.output, &mut self.frame_elements)
-            }
+            Backend::Drm(drm) => drm.render(row, &self.output, &mut self.frame_elements),
             Backend::Winit(winit) => winit.render(row, &self.output, &mut self.frame_elements),
         }
         .map(|(rendered, states)| {
@@ -578,6 +598,15 @@ impl State {
         {
             send_frames_surface_tree(
                 surface,
+                &self.output,
+                time,
+                Some(Duration::ZERO),
+                primary_output,
+            );
+        }
+        if let Some(icon) = &self.dnd_icon {
+            send_frames_surface_tree(
+                &icon.surface,
                 &self.output,
                 time,
                 Some(Duration::ZERO),

@@ -6,12 +6,15 @@ use smithay::backend::input::{
     KeyboardKeyEvent, MouseButton, PointerAxisEvent, PointerButtonEvent, PointerMotionEvent,
 };
 use smithay::desktop::{Window, WindowSurfaceType};
+use smithay::input::dnd::DnDGrab;
 use smithay::input::keyboard::{FilterResult, Keysym, ModifiersState, keysyms};
 use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent};
 use smithay::reexports::input::event::gesture::{
     GestureEventCoordinates, GestureSwipeUpdateEvent as LibinputSwipeUpdate,
 };
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::reexports::wayland_server::protocol::{
+    wl_data_source::WlDataSource, wl_surface::WlSurface,
+};
 use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Serial, Size};
 
 use crate::state::{Backend, State};
@@ -40,6 +43,7 @@ enum KeyAction {
     OpenAppExpose,
     ToggleFullScreen,
     Split(Direction),
+    CancelDrag,
 }
 
 fn key_action(
@@ -115,12 +119,19 @@ impl State {
                                     None => FilterResult::Forward,
                                 };
                             }
-                            match key_action(
-                                modifiers,
-                                handle.modified_sym(),
-                                keycode.raw(),
-                                state.expansion.open,
-                            ) {
+                            let action = if handle.modified_sym().raw() == keysyms::KEY_Escape
+                                && state.dragging()
+                            {
+                                Some(KeyAction::CancelDrag)
+                            } else {
+                                key_action(
+                                    modifiers,
+                                    handle.modified_sym(),
+                                    keycode.raw(),
+                                    state.expansion.open,
+                                )
+                            };
+                            match action {
                                 Some(action) => {
                                     state.suppressed_keys.push(keycode);
                                     FilterResult::Intercept(Some(action))
@@ -167,6 +178,10 @@ impl State {
                     }
                     Some(KeyAction::ToggleFullScreen) => self.toggle_full_screen(),
                     Some(KeyAction::Split(side)) => self.request_split(side),
+                    Some(KeyAction::CancelDrag) => {
+                        let pointer = self.seat.get_pointer().unwrap();
+                        pointer.unset_grab(self, serial, event.time());
+                    }
                     None => {}
                 }
             }
@@ -359,6 +374,18 @@ impl State {
         if let Backend::Drm(_) = self.backend {
             self.needs_redraw = true;
         }
+        self.needs_redraw |= self.dnd_icon.is_some();
+    }
+
+    fn dragging(&self) -> bool {
+        self.seat
+            .get_pointer()
+            .unwrap()
+            .with_grab(|_, grab| {
+                grab.is::<DnDGrab<State, WlDataSource, WlSurface>>()
+                    || grab.is::<DnDGrab<State, WlSurface, WlSurface>>()
+            })
+            .unwrap_or(false)
     }
 
     pub fn focus_window(&mut self, window: &Window, serial: Serial) {

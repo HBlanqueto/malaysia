@@ -184,6 +184,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         frame_pending: false,
         suppressed_keys: Vec::new(),
         cursor_status: CursorImageStatus::default_named(),
+        dnd_icon: None,
         frame_elements: Vec::new(),
         wallpaper_sample: None,
         wallpaper_changed: false,

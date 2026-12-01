@@ -114,6 +114,7 @@ scale of 5/3):
 | 51 | The scroll edge of `limitless_effects_v1` | in Fushi the files scrolled under the toolbar and under the path bar show blurred and toned, as under a Finder bar, instead of sharp | done |
 | 52 | Small Liquid Glass: a glass region under 64 points is drawn by its own shader from `ctdesign`'s reference, with one capture at full size and no blur | Fushi's toolbar capsules and round buttons show what is under them sharp and bent at the edge, with the glass's tone and rim; in a window that is not main they take the inactive look, and with Reduce Transparency their solid fill with the same rim | done |
 | 54 | A popover appears: a spring for each popup that asks for the `popover` material (step 53, the large glass, is under «After this stage») | Fushi's Edit Tags popover grows from its button with macOS's spring, its opacity following its size; a menu still appears whole at once | done |
+| 56 | Drag and drop between clients: Smithay's drag grab, started from the click that the client names in `wl_data_device.start_drag`, and the drag icon | a folder dragged in Fushi carries its icon under the pointer and is dropped on another folder; Escape, a release outside every window, a Desktop switch or Expansion cancel the drag | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -769,6 +770,19 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   solids, macOS's 5 % colour layer, a fractional scale, a hardware GPU and
   directly on DRM.
 
+- Drag and drop (step 56, 2026-12-01), nested on llvmpipe in the box of
+  `vm.sh` at scale 1 with Fushi on BarrierKit `ca36bcf6` and the client's
+  protocol trace: a folder dropped on another is offered, entered, dropped
+  and finished, and moves on disk; its icon, which Fushi places with
+  `wl_surface.offset`, stays centred on the pointer; a release over the
+  wallpaper, Escape and opening Expansion each cancel the source and remove
+  the icon, and Escape does not reach the app. Not checked: a drag between
+  two windows or two apps, a drop on a popup, a drag from inside a menu,
+  which Smithay refuses because the menu's grab has another serial, a
+  Desktop switch with two Desktops, a drag with no data source, the icon
+  on the direct backend, where it is drawn in the frame and never on a
+  plane, a second `start_drag` with the same click, and a scale above 1.
+
 - Small glass (step 52, 2026-11-30), on llvmpipe in the box of `vm.sh` at
   scale 1 with a lab client of 140 by 34 capsules and Fushi on BarrierKit
   `ca36bcf6`. Nested: the centre over grey 0, 41, 128 and 255 reads 32,
@@ -1042,7 +1056,7 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   warning each time.
 - A frame lost while the session is paused, and starting from a VT that is not
   the active one.
-- Scroll, drag and drop and the clipboard.
+- Scroll and the clipboard.
 - Scale on a real panel: the rule was checked with mutter's own table of
   displays and on a virtual display made to report a small panel, at 5/3. A
   client's own cursor above scale 1 on the direct backend, GTK 4 and Qt 6

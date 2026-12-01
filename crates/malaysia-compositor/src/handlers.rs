@@ -6,6 +6,7 @@ use smithay::desktop::{
     PopupKeyboardGrab, PopupKind, PopupPointerGrab, PopupUngrabStrategy, Space, Window,
     find_popup_root_surface, get_popup_toplevel_coords,
 };
+use smithay::input::dnd::{DnDGrab, DndGrabHandler, DndTarget, GrabType, Source};
 use smithay::input::pointer::{ClickGrab, CursorImageStatus, Focus, GrabStartData};
 use smithay::input::{Seat, SeatHandler, SeatState};
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::ResizeEdge;
@@ -16,8 +17,8 @@ use smithay::reexports::wayland_server::{Client, Resource};
 use smithay::utils::{IsAlive, Logical, Point, SERIAL_COUNTER, Serial};
 use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::compositor::{
-    CompositorClientState, CompositorHandler, CompositorState, get_parent, get_role,
-    is_sync_subsurface, with_states,
+    CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes, get_parent,
+    get_role, is_sync_subsurface, with_states,
 };
 use smithay::wayland::dmabuf::{DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier};
 use smithay::wayland::fractional_scale::{FractionalScaleHandler, with_fractional_scale};
@@ -32,7 +33,7 @@ use smithay::wayland::shell::xdg::{
 };
 use smithay::wayland::shm::{ShmHandler, ShmState};
 
-use crate::state::{ClientState, State};
+use crate::state::{ClientState, DndIcon, State};
 use crate::windows::window_grab::{Drag, WindowGrab};
 use crate::workspaces::full_screen::is_full_screen;
 
@@ -48,6 +49,21 @@ impl CompositorHandler for State {
     fn commit(&mut self, surface: &WlSurface) {
         on_commit_buffer_handler::<Self>(surface);
         self.needs_redraw = true;
+        if let Some(icon) = self
+            .dnd_icon
+            .as_mut()
+            .filter(|icon| icon.surface == *surface)
+        {
+            icon.offset += with_states(surface, |states| {
+                states
+                    .cached_state
+                    .get::<SurfaceAttributes>()
+                    .current()
+                    .buffer_delta
+                    .take()
+                    .unwrap_or_default()
+            });
+        }
         self.popups.commit(surface);
         self.popovers_unsettled |= get_role(surface) == Some(XDG_POPUP_ROLE);
         if is_sync_subsurface(surface) {
@@ -348,7 +364,52 @@ impl DataDeviceHandler for State {
     }
 }
 
-impl WaylandDndGrabHandler for State {}
+impl WaylandDndGrabHandler for State {
+    fn dnd_requested<S: Source>(
+        &mut self,
+        source: S,
+        icon: Option<WlSurface>,
+        seat: Seat<Self>,
+        serial: Serial,
+        _type: GrabType,
+    ) {
+        let pointer = seat.get_pointer().unwrap();
+        let Some(start_data) = pointer
+            .with_grab(|_, grab| {
+                grab.is::<ClickGrab<State>>()
+                    .then(|| grab.start_data().clone())
+            })
+            .flatten()
+        else {
+            source.cancel();
+            return;
+        };
+        self.dnd_icon = icon.map(|surface| DndIcon {
+            surface,
+            offset: (0, 0).into(),
+        });
+        let grab = DnDGrab::new_pointer(&self.display_handle, start_data, source, seat);
+        pointer.set_grab(self, grab, serial, Focus::Keep);
+    }
+}
+
+impl DndGrabHandler for State {
+    fn dropped(
+        &mut self,
+        _target: Option<DndTarget<'_, Self>>,
+        _validated: bool,
+        _seat: Seat<Self>,
+        _location: Point<f64, Logical>,
+    ) {
+        self.dnd_icon = None;
+        self.needs_redraw = true;
+    }
+
+    fn cancelled(&mut self, _seat: Seat<Self>, _location: Point<f64, Logical>) {
+        self.dnd_icon = None;
+        self.needs_redraw = true;
+    }
+}
 
 impl OutputHandler for State {}
 

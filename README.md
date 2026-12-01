@@ -5,7 +5,7 @@ Malaysia is a Wayland compositor written in Rust on
 
 It is being rebuilt from its foundation, one dependency at a time. Today it
 draws the windows and the menus of Wayland clients that use `xdg_shell`, from
-shared-memory buffers or, with a hardware GPU, `linux-dmabuf`, and gives them a keyboard and a pointer. A HiDPI
+shared-memory buffers or, with a hardware GPU, `linux-dmabuf`, and gives them a keyboard and a pointer. An app's drag and drop carries its icon under the pointer. A HiDPI
 display gets a scale chosen from its physical size and resolution, whole or
 fractional. It tells BarrierKit apps, through `limitless_window_style_v1`, that
 the compositor frames their windows, and it draws that frame on every window:
