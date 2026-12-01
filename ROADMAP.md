@@ -370,8 +370,12 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   the scripted checks point `MALAYSIA_CONFIG_DIR` at a folder of their own.
 - A click outside an open menu closes the menu and also reaches the window
   under it, without giving that window the focus. KWin keeps that click.
-- When an app closes its own menu, the keyboard focus returns to the window on
-  the next key or pointer event, not at once.
+- When an app closes its own menu, the keyboard focus returns to the menu's
+  parent at once, so a menu opened in the same instant by another button is
+  accepted. The pointer's grab still ends on the next pointer event, whose
+  motion is dropped: a press that follows one single motion goes to where the
+  pointer was when the menu opened. A menu opened from a popup that has no
+  grab is still refused.
 - Placement: macOS cascades per app; here the cascade is per Desktop, for any
   client. Where the cascade starts again is not measured on macOS; ours starts
   each axis again on its own. The first window's quarter of free height comes
@@ -706,6 +710,12 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   does not ask for it on Linux yet), a window that is not main and
   Expansion's strip with the setting on, the dark wallpaper tint, a
   fractional scale, a hardware GPU and directly on DRM.
+
+- A menu that replaces another (2026-11-30), nested, with Fushi: the Edit
+  Tags popover, then the same button, then the action menu, then the Group
+  menu each open with no `popup_done`, Escape closes the last and Go to
+  Folder's shortcut reaches the window. Not checked: a submenu closed by
+  its app, an app that ends with a menu open, GTK and Qt apps.
 
 - The materials and the glass (step 49, 2026-11-30), nested on llvmpipe in
   the box of `vm.sh` at scale 1, light and dark, with BarrierKit `cb88688c`

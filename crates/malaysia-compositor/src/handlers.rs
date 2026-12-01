@@ -189,7 +189,13 @@ impl XdgShellHandler for State {
         }
     }
 
-    fn popup_destroyed(&mut self, _surface: PopupSurface) {
+    fn popup_destroyed(&mut self, surface: PopupSurface) {
+        let keyboard = self.seat.get_keyboard().unwrap();
+        if keyboard.current_focus().as_ref() == Some(surface.wl_surface())
+            && let Some(parent) = surface.get_parent_surface()
+        {
+            keyboard.set_focus(self, Some(parent), SERIAL_COUNTER.next_serial());
+        }
         self.needs_redraw = true;
     }
 
