@@ -837,10 +837,16 @@ screenshots to `dir`). What only real hardware can prove is marked here as
 - The menu bar's menus (2026-12-07), nested with Fushi on BarrierKit
   `b51098d3`: File and View opened from the bar show Fushi's icons, the tag
   row of coloured dots, check marks, submenu chevrons, disabled items and
-  shortcuts at the right, as in its window. Not checked: Option
-  alternates, which BarrierKit's menu does not swap yet, so they stay
-  hidden; headers, badges and the minimized mark on screen; another app's
+  shortcuts at the right, as in its window. Not checked: headers, badges and the minimized mark on screen; another app's
   menus; light.
+
+- Option alternates in the bar's menus (step 65, 2026-12-07), nested with
+  Fushi: with File open, holding Option shows Close All in Close Window's
+  row, and Get Summary Info, Delete Immediately and the rest in theirs,
+  at the menu's normal height; letting go puts them back. Fushi's window
+  stays main beside it, its sidebar unchanged. Not checked: a menu opened
+  with Option already held, which starts unswapped until the next Option
+  event (BarrierKit); light.
 
 - Finder's dark menu and popover frames (step 64, 2026-12-07), nested
   with Fushi in dark: a context menu and a bar menu get the measured

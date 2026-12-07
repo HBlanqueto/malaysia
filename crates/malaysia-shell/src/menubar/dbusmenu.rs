@@ -181,7 +181,11 @@ fn property<T: TryFrom<OwnedValue>>(
 }
 
 fn visible(properties: &HashMap<String, OwnedValue>) -> bool {
-    property::<bool>(properties, "visible") != Some(false)
+    property::<bool>(properties, "visible") != Some(false) || alternate(properties)
+}
+
+fn alternate(properties: &HashMap<String, OwnedValue>) -> bool {
+    property::<bool>(properties, "x-bk-alternate") == Some(true)
 }
 
 fn label(properties: &HashMap<String, OwnedValue>) -> String {
@@ -260,7 +264,8 @@ fn menu_item(
     let mut action = MenuItem::action(id.to_string(), label(properties))
         .with_enabled(enabled)
         .with_check(check)
-        .with_icon(icon);
+        .with_icon(icon)
+        .with_alternate(alternate(properties));
     if let Some(badge) = property::<String>(properties, "x-bk-badge") {
         action = action.with_badge(badge);
     }
@@ -374,6 +379,7 @@ mod tests {
                 .with_icon(MenuIcon::System(Symbol::Clock))
                 .with_badge("3")
                 .with_shortcut("Control+Shift+H"),
+            MenuItem::action("3", "Home Alone").with_alternate(true),
             MenuItem::action("4", "Custom").with_icon(MenuIcon::svg("<svg/>")),
             MenuItem::action("5", "Photo").with_icon(MenuIcon::Image(png.into())),
             MenuItem::action("6", "Window").with_check(CheckState::Minimized),
