@@ -44,6 +44,7 @@ use wayland_protocols_plasma::appmenu::server::org_kde_kwin_appmenu_manager::Org
 use crate::backend::drm::Drm;
 use crate::backend::winit::Winit;
 use crate::input::{REPEAT_DELAY, REPEAT_RATE};
+use crate::layers::BarReveal;
 use crate::protocols::appmenu::AppmenuManager;
 use crate::protocols::effects::EffectsManager;
 use crate::protocols::expansion_toggle::ExpansionToggle;
@@ -198,6 +199,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         wallpaper_sample: None,
         wallpaper_changed: false,
         global_menu: GlobalMenu::default(),
+        bar_reveal: BarReveal::default(),
     };
     if let Err(error) = config::watch_appearance(&state.loop_handle) {
         tracing::warn!(%error, "the appearance is not followed live");

@@ -387,6 +387,7 @@ impl State {
             self.needs_redraw = true;
         }
         self.needs_redraw |= self.dnd_icon.is_some();
+        self.track_bar(location);
     }
 
     fn dragging(&self) -> bool {

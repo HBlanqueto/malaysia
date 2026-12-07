@@ -1,4 +1,5 @@
 use std::cell::{Cell, RefCell};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use limitless::server::focus::limitless_focus_v1::limitless_focus_manager_v1::{
     self, LimitlessFocusManagerV1,
@@ -34,6 +35,27 @@ pub fn send_wallpaper(surface: &WlSurface, rgb: u32) {
             for resource in resources.iter() {
                 resource.wallpaper(rgb);
             }
+        }
+    });
+}
+
+pub fn send_bar(surface: &WlSurface, revealed: bool, height: u32) {
+    with_states(surface, |states| {
+        let Some(followers) = states.data_map.get::<Followers>() else {
+            return;
+        };
+        let mut resources = followers.resources.borrow_mut();
+        resources.retain(Resource::is_alive);
+        let overlays = resources.iter().filter(|resource| {
+            resource
+                .data::<FocusSurface>()
+                .is_some_and(|focus| focus.overlay.load(Ordering::Relaxed))
+        });
+        for resource in overlays {
+            if revealed {
+                resource.bar_height(height);
+            }
+            resource.bar(u32::from(revealed));
         }
     });
 }
@@ -86,7 +108,10 @@ impl State {
 
 pub struct FocusManager;
 
-struct FocusSurface;
+#[derive(Default)]
+struct FocusSurface {
+    overlay: AtomicBool,
+}
 
 impl GlobalDispatch2<LimitlessFocusManagerV1, State> for FocusManager {
     fn bind(
@@ -112,7 +137,7 @@ impl Dispatch2<LimitlessFocusManagerV1, State> for FocusManager {
         data_init: &mut DataInit<'_, State>,
     ) {
         if let limitless_focus_manager_v1::Request::GetFocusSurface { id, surface } = request {
-            let resource = data_init.init(id, FocusSurface);
+            let resource = data_init.init(id, FocusSurface::default());
             if resource.version() >= limitless_focus_surface_v1::EVT_MENU_SINCE
                 && sibling::runs_sibling(client, dhandle, "malaysia-shell")
             {
@@ -138,9 +163,12 @@ impl Dispatch2<LimitlessFocusSurfaceV1, State> for FocusSurface {
         _state: &mut State,
         _client: &Client,
         _resource: &LimitlessFocusSurfaceV1,
-        _request: limitless_focus_surface_v1::Request,
+        request: limitless_focus_surface_v1::Request,
         _dhandle: &DisplayHandle,
         _data_init: &mut DataInit<'_, State>,
     ) {
+        if let limitless_focus_surface_v1::Request::SetOverlay = request {
+            self.overlay.store(true, Ordering::Relaxed);
+        }
     }
 }

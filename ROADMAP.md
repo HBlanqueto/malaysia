@@ -121,6 +121,7 @@ scale of 5/3):
 | 59 | wlr-layer-shell's Top and Overlay layers for `malaysia-shell`, and a work area | a panel of the shell sits over the top edge of every Desktop, takes clicks and popups, and new windows and tiles start below it; it fades out when Expansion opens | done |
 | 60 | `org_kde_kwin_appmenu` and `limitless_focus_v1` at version 6 with its `menu` event, on BarrierKit `a3dfec22` | an app tells the compositor where its menus are, and the shell is told the menus of the window that has the keyboard | done |
 | 61 | `malaysia-shell menubar`, the global menu bar | a bar 30 points high across the top shows the system symbol, the focused app's menus with its name in bold, and the clock; its menus open with the menu material; with no window it shows Fushi's | done |
+| 62 | The menu bar in a full-screen Space, on BarrierKit `50654479` | in full screen the bar is gone; with the pointer at the top edge it slides down, and the app's title bar and window buttons come down with it | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -831,6 +832,16 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   one level of the token. Not checked: light, the inspector's new fills,
   the toolbar place's rim from `ctdesign`, a 64 point glass, which is now
   small.
+
+- The menu bar in full screen (step 62, 2026-12-07), nested with Fushi:
+  in a full-screen Space the bar is not drawn; held at the top edge the
+  pointer brings it down, Fushi is sent `bar_height` 30 and `bar` 1 and
+  shows its title bar and window buttons under it, and moving away sends
+  `bar` 0 and hides both. Not checked: the 180 millisecond delay and the
+  slide's timing, clicks through the hidden bar's place, the hide line
+  against the app's own strip, a bar menu kept open, a Split View Space
+  (only its first window is told), the slide between a Desktop and a
+  Space.
 
 - The menu bar (step 61, 2026-12-07), nested on llvmpipe in the box of
   `vm.sh` with Fushi and a session bus of its own: with a Fushi window it

@@ -1,7 +1,12 @@
+use std::time::Duration;
+
 use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::surface::render_elements_from_surface_tree;
 use smithay::backend::renderer::gles::GlesRenderer;
-use smithay::desktop::{LayerMap, LayerSurface, WindowSurfaceType, layer_map_for_output};
+use smithay::desktop::{
+    LayerMap, LayerSurface, PopupManager, WindowSurfaceType, layer_map_for_output,
+};
+use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::{wl_output::WlOutput, wl_surface::WlSurface};
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
@@ -12,20 +17,64 @@ use smithay::wayland::shell::wlr_layer::{
 use smithay::wayland::shell::xdg::PopupSurface;
 
 use crate::effects::Effects;
-use crate::protocols::sibling;
+use crate::protocols::{focus, sibling};
+use crate::spring::Spring;
 use crate::state::{Element, State};
 use crate::workspaces::expansion::Expansion;
+use crate::workspaces::full_screen::full_screen_window;
 
 struct Shell;
+
+const OMEGA: f64 = ctdesign::FULLSCREEN_BAR.omega as f64;
+const DAMPING: f64 = ctdesign::FULLSCREEN_BAR.damping as f64;
+
+#[derive(Default)]
+pub struct BarReveal {
+    shown: bool,
+    armed_at: Option<Duration>,
+    slide: Spring,
+    notified: Option<WlSurface>,
+}
 
 pub fn bar_alpha(expansion: &Expansion) -> f32 {
     (1.0 - expansion.progress.value).clamp(0.0, 1.0) as f32
 }
 
-fn shown(expansion: &Expansion) -> impl Iterator<Item = (Layer, f32)> {
-    [(Layer::Overlay, 1.0), (Layer::Top, bar_alpha(expansion))]
+fn shown(expansion: &Expansion, bar_shown: f64) -> impl Iterator<Item = (Layer, f32)> {
+    let top_alpha = if bar_shown > 0.0 {
+        bar_alpha(expansion)
+    } else {
+        0.0
+    };
+    [(Layer::Overlay, 1.0), (Layer::Top, top_alpha)]
         .into_iter()
         .filter(|(_, alpha)| *alpha > 0.0)
+}
+
+fn bar_bottom(layers: &LayerMap) -> i32 {
+    layers
+        .layers_on(Layer::Top)
+        .filter_map(|surface| layers.layer_geometry(surface))
+        .map(|geometry| geometry.loc.y + geometry.size.h)
+        .max()
+        .unwrap_or(0)
+}
+
+fn lift(layer: Layer, layers: &LayerMap, bar_shown: f64) -> Point<f64, Logical> {
+    let hidden = if layer == Layer::Top {
+        (1.0 - bar_shown) * f64::from(bar_bottom(layers))
+    } else {
+        0.0
+    };
+    Point::from((0.0, hidden))
+}
+
+fn bar_menu_open(layers: &LayerMap) -> bool {
+    layers.layers_on(Layer::Top).any(|surface| {
+        PopupManager::popups_for_surface(surface.wl_surface())
+            .next()
+            .is_some()
+    })
 }
 
 pub fn push_shell(
@@ -33,15 +82,17 @@ pub fn push_shell(
     effects: &Effects,
     layers: &LayerMap,
     expansion: &Expansion,
+    bar_shown: f64,
     scale: f64,
     frame: &mut Vec<Element>,
 ) {
-    for (layer, alpha) in shown(expansion) {
+    for (layer, alpha) in shown(expansion, bar_shown) {
+        let lift = lift(layer, layers, bar_shown);
         for surface in layers.layers_on(layer).rev() {
             let Some(geometry) = layers.layer_geometry(surface) else {
                 continue;
             };
-            let location = geometry.loc.to_physical_precise_round(scale);
+            let location = (geometry.loc.to_f64() - lift).to_physical_precise_round(scale);
             effects.push_layer_popups(renderer, surface, location, alpha, scale, frame);
             frame.extend(render_elements_from_surface_tree::<_, Element>(
                 renderer,
@@ -63,13 +114,132 @@ impl State {
         let output = self.output_geometry()?.loc;
         let layers = layer_map_for_output(&self.output);
         let point = location - output.to_f64();
-        shown(&self.expansion).find_map(|(layer, _)| {
-            let surface = layers.layer_under(layer, point)?;
+        let bar_shown = self.bar_shown();
+        shown(&self.expansion, bar_shown).find_map(|(layer, _)| {
+            let lift = lift(layer, &layers, bar_shown);
+            let surface = layers.layer_under(layer, point + lift)?;
             let origin = layers.layer_geometry(surface)?.loc;
             let (hit, at) =
-                surface.surface_under(point - origin.to_f64(), WindowSurfaceType::ALL)?;
-            Some((surface.clone(), hit, (at + origin + output).to_f64()))
+                surface.surface_under(point + lift - origin.to_f64(), WindowSurfaceType::ALL)?;
+            Some((surface.clone(), hit, (at + origin + output).to_f64() - lift))
         })
+    }
+
+    pub fn bar_shown(&self) -> f64 {
+        let is_desktop = |index: usize| {
+            f64::from(u8::from(
+                full_screen_window(&self.desktops[index]).is_none(),
+            ))
+        };
+        let desktop_share = self.slide.as_ref().map_or_else(
+            || is_desktop(self.current_desktop),
+            |slide| {
+                let position = slide
+                    .position
+                    .value
+                    .clamp(0.0, (self.desktops.len() - 1) as f64);
+                let fraction = position.fract();
+                is_desktop(position.floor() as usize) * (1.0 - fraction)
+                    + is_desktop(position.ceil() as usize) * fraction
+            },
+        );
+        desktop_share.max(self.bar_reveal.slide.value)
+    }
+
+    fn full_screen_surface(&self) -> Option<WlSurface> {
+        full_screen_window(&self.desktops[self.current_desktop])
+            .filter(|_| !self.expansion.open)
+            .map(|window| window.toplevel().unwrap().wl_surface().clone())
+    }
+
+    pub fn track_bar(&mut self, location: Point<f64, Logical>) {
+        let Some(output) = self.output_geometry() else {
+            return;
+        };
+        if self.full_screen_surface().is_none() {
+            return;
+        }
+        let y = location.y - f64::from(output.loc.y);
+        let bar = ctdesign::FULLSCREEN_BAR;
+        if self.bar_reveal.shown {
+            let layers = layer_map_for_output(&self.output);
+            let hide_line = f64::from(bar_bottom(&layers)) + f64::from(bar.hide_below);
+            let hidden = y > hide_line && !bar_menu_open(&layers);
+            drop(layers);
+            if hidden {
+                self.hide_bar();
+            }
+        } else if y > f64::from(bar.reveal_edge) {
+            self.bar_reveal.armed_at = None;
+        } else if self.bar_reveal.armed_at.is_none() {
+            self.arm_bar();
+        }
+    }
+
+    fn arm_bar(&mut self) {
+        let now = self.start_time.elapsed();
+        self.bar_reveal.armed_at = Some(now);
+        let delay = Duration::from_millis(u64::from(ctdesign::FULLSCREEN_BAR.reveal_delay_ms));
+        if let Err(error) =
+            self.loop_handle
+                .insert_source(Timer::from_duration(delay), move |_, _, state| {
+                    if state.bar_reveal.armed_at == Some(now) {
+                        state.reveal_bar();
+                    }
+                    TimeoutAction::Drop
+                })
+        {
+            tracing::error!(%error, "bar timer failed");
+        }
+    }
+
+    fn reveal_bar(&mut self) {
+        let Some(surface) = self.full_screen_surface() else {
+            return;
+        };
+        let bottom = bar_bottom(&layer_map_for_output(&self.output));
+        focus::send_bar(&surface, true, bottom.max(0) as u32);
+        self.bar_reveal.notified = Some(surface);
+        self.bar_reveal.armed_at = None;
+        self.slide_bar(true);
+    }
+
+    fn hide_bar(&mut self) {
+        if let Some(surface) = self.bar_reveal.notified.take() {
+            focus::send_bar(&surface, false, 0);
+        }
+        self.bar_reveal.armed_at = None;
+        self.slide_bar(false);
+    }
+
+    fn slide_bar(&mut self, shown: bool) {
+        let now = self.start_time.elapsed();
+        let reveal = &mut self.bar_reveal;
+        let target = f64::from(u8::from(reveal.shown));
+        let (value, velocity) = reveal.slide.at(OMEGA, DAMPING, target, now);
+        reveal.shown = shown;
+        reveal.slide = Spring::new(value, velocity, now);
+        self.needs_redraw = true;
+    }
+
+    pub fn advance_bar(&mut self, now: Duration) {
+        let current = self.full_screen_surface();
+        if current.is_none() {
+            self.bar_reveal.armed_at = None;
+        }
+        if (self.bar_reveal.shown || self.bar_reveal.notified.is_some())
+            && current != self.bar_reveal.notified
+        {
+            self.hide_bar();
+        }
+        let scale = self.output.current_scale().fractional_scale();
+        let stride = f64::from(bar_bottom(&layer_map_for_output(&self.output))) * scale;
+        let target = f64::from(u8::from(self.bar_reveal.shown));
+        self.needs_redraw |= self
+            .bar_reveal
+            .slide
+            .advance(OMEGA, DAMPING, target, now, stride)
+            == Some(true);
     }
 
     pub fn shell_layer(&self, surface: &WlSurface) -> Option<LayerSurface> {

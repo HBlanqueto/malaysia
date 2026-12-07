@@ -35,7 +35,7 @@ use crate::backend::winit::Winit;
 use crate::effects::{
     Backdrop, Badge, Clipped, Effects, Glass, Lines, Name, Placement, Shadow, Title, round_edges,
 };
-use crate::layers::push_shell;
+use crate::layers::{BarReveal, push_shell};
 use crate::protocols::focus::GlobalMenu;
 use crate::wallpaper::tint::Sample;
 use crate::wallpaper::{send_wallpaper_frames, update_wallpaper_scanout, wallpapers};
@@ -72,6 +72,7 @@ pub struct Row<'a> {
     pub expansion: &'a Expansion,
     pub pointer: Point<f64, Logical>,
     pub layers: &'a LayerMap,
+    pub bar_shown: f64,
 }
 
 pub fn elements(
@@ -89,12 +90,15 @@ pub fn elements(
         expansion,
         pointer,
         layers,
+        bar_shown,
     } = row;
     let position = slide.map_or(current as f64, |slide| slide.position.value);
     let carried = slide.and_then(|slide| slide.carried.as_ref());
     let vacated = slide.and_then(|slide| slide.vacated);
     let scale = output.current_scale().fractional_scale();
-    push_shell(renderer, effects, layers, expansion, scale, frame);
+    push_shell(
+        renderer, effects, layers, expansion, bar_shown, scale, frame,
+    );
     let width = output.current_mode().map_or(0, |mode| mode.size.w);
     let height = output.current_mode().map_or(0, |mode| mode.size.h);
     let stride = stride(width, scale);
@@ -482,6 +486,7 @@ pub struct State {
     pub wallpaper_sample: Option<Sample>,
     pub wallpaper_changed: bool,
     pub global_menu: GlobalMenu,
+    pub bar_reveal: BarReveal,
 }
 
 #[derive(Default)]
@@ -512,6 +517,7 @@ impl State {
         self.advance_slide(now);
         self.advance_growth(now);
         self.advance_expansion(now);
+        self.advance_bar(now);
         self.advance_popovers(now);
         self.tint_windows();
         self.frame_pending = true;
@@ -525,6 +531,7 @@ impl State {
             expansion: &self.expansion,
             pointer,
             layers: &layers,
+            bar_shown: self.bar_shown(),
         };
         if let Backend::Drm(drm) = &mut self.backend {
             drm.push_cursor(
