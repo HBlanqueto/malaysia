@@ -840,6 +840,12 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   shortcuts at the right, as in its window. Not checked: headers, badges and the minimized mark on screen; another app's
   menus; light.
 
+- The bar's menus open one point below it (step 66, 2026-12-07), nested
+  with Fushi in dark: File's top edge no longer meets the bar; the point
+  between them shows what is under the bar and the menu's rim runs along
+  its top, as macOS draws it. Not checked: light, the open title's
+  highlight, which the bar does not draw yet.
+
 - Option alternates in the bar's menus (step 65, 2026-12-07), nested with
   Fushi: with File open, holding Option shows Close All in Close Window's
   row, and Get Summary Info, Delete Immediately and the rest in theirs,

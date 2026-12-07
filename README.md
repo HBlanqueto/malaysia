@@ -16,7 +16,7 @@ every Desktop; no other program may be the wallpaper. The shell, `malaysia-shell
 place surfaces on the Top and Overlay layers; their exclusive zones shrink
 the area where windows are placed and tiled. Its menu bar, `malaysia-shell menubar`,
 shows the focused app's menus, which apps publish with `org_kde_kwin_appmenu`
-and `com.canonical.dbusmenu`, with their Option alternates, and the clock. In a full-screen Space the bar hides and comes down
+and `com.canonical.dbusmenu`, with their Option alternates, one point below the bar, and the clock. In a full-screen Space the bar hides and comes down
 when the pointer rests at the top edge, with the app's title bar. The compositor
 draws the outline and the shadow of an app's popups, with Finder's dark menu and popover rim, and a popover's arrow. A BarrierKit app that
 asks for it through `limitless_effects_v1` gets a material or a glass behind

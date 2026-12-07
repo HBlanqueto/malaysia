@@ -9,7 +9,7 @@ use bk::platform::{RunError, Timers};
 use bk::style::text;
 use bk::symbol::{Image, Symbol};
 use bk::theme::{color, resolved};
-use ctdesign::{BODY, Font, HEADLINE, MENUBAR_HEIGHT, MENUBAR_ITEM_PADDING_X};
+use ctdesign::{BODY, Font, HEADLINE, MENUBAR_HEIGHT, MENUBAR_ITEM_PADDING_X, MENUBAR_MENU_GAP};
 use freya_core::integration::AppComponent;
 use freya_core::prelude::*;
 use torin::prelude::{Alignment, Area, Content, Direction, Gaps, Size};
@@ -149,7 +149,11 @@ impl Component for Title {
             ))
             .center()
             .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
-            .on_press(move |_| pop_up(items.clone(), *area.peek(), on_choose.clone()))
+            .on_press(move |_| {
+                let mut title_and_gap = *area.peek();
+                title_and_gap.size.height += MENUBAR_MENU_GAP;
+                pop_up(items.clone(), title_and_gap, on_choose.clone())
+            })
             .child(heading)
     }
 }
