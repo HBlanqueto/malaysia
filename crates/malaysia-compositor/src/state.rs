@@ -35,6 +35,7 @@ use crate::backend::winit::Winit;
 use crate::effects::{
     Backdrop, Badge, Clipped, Effects, Glass, Lines, Name, Placement, Shadow, Title, round_edges,
 };
+use crate::layers::push_shell;
 use crate::wallpaper::tint::Sample;
 use crate::wallpaper::{send_wallpaper_frames, update_wallpaper_scanout, wallpapers};
 use crate::windows::sheet::main_window;
@@ -92,6 +93,7 @@ pub fn elements(
     let carried = slide.and_then(|slide| slide.carried.as_ref());
     let vacated = slide.and_then(|slide| slide.vacated);
     let scale = output.current_scale().fractional_scale();
+    push_shell(renderer, layers, expansion, scale, frame);
     let width = output.current_mode().map_or(0, |mode| mode.size.w);
     let height = output.current_mode().map_or(0, |mode| mode.size.h);
     let stride = stride(width, scale);

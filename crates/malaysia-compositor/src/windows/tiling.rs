@@ -78,7 +78,7 @@ impl State {
         let Some((window, frame)) = self.tiling_target() else {
             return;
         };
-        let Some(free) = self.output_geometry() else {
+        let Some(free) = self.work_area() else {
             return;
         };
         let target = tiled_frame(free, frame.size, tile);

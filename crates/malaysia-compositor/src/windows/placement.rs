@@ -55,7 +55,7 @@ impl State {
             return;
         }
         self.keep_out_of_full_screen(window);
-        let Some(free) = self.output_geometry() else {
+        let Some(free) = self.work_area() else {
             return;
         };
         let Some(index) = self.entry_holding(window) else {

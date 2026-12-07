@@ -118,6 +118,7 @@ scale of 5/3):
 | 56 | Drag and drop between clients: Smithay's drag grab, started from the click that the client names in `wl_data_device.start_drag`, and the drag icon | a folder dragged in Fushi carries its icon under the pointer and is dropped on another folder; Escape, a release outside every window, a Desktop switch or Expansion cancel the drag | done |
 | 57 | `limitless_effects_v1` at version 2: a glass says which place it is, and the `inspector` material, on BarrierKit `3993d9fa` | in dark, Fushi's toolbar capsules take Finder's own toolbar look: darker than the generic glass, a bright rim only along the top and bottom, a dark outline at the ends, and flat with only an outline when the window is not main; its preview pane is the inspector material | done |
 | 58 | `xdg_wm_dialog_v1`: a child window that says it is modal is a sheet | Fushi's Go to Folder sheet has the sheet's own soft shadow, and the window under it keeps the look of the main window, its title, its bars and its shadow, instead of going grey | done |
+| 59 | wlr-layer-shell's Top and Overlay layers for `malaysia-shell`, and a work area | a panel of the shell sits over the top edge of every Desktop, takes clicks and popups, and new windows and tiles start below it; it fades out when Expansion opens | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -828,6 +829,15 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   one level of the token. Not checked: light, the inspector's new fills,
   the toolbar place's rim from `ctdesign`, a 64 point glass, which is now
   small.
+
+- Top and Overlay layers (step 59, 2026-12-07), nested on llvmpipe in the
+  box of `vm.sh` at scale 1, with the shell kit's sample panel run as
+  `malaysia-shell`: a 30 point bar over the top edge, a new Fushi window
+  placed below it and a tile that fills from its lower edge. Not checked: a
+  popup or the keyboard on the bar, a Desktop slide, Expansion's fade, full
+  screen, where the bar still covers the window until the menu bar step;
+  windows open before the bar maps are not moved, and a window can be
+  dragged under it.
 
 - Sheets (step 58, 2026-12-01), nested on llvmpipe in the box of `vm.sh`
   at scale 1 with Fushi: the app's trace shows the modal hint sent and the

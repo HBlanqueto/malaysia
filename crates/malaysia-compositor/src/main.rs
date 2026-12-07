@@ -3,6 +3,7 @@ mod config;
 mod effects;
 mod handlers;
 mod input;
+mod layers;
 mod protocols;
 mod spring;
 mod state;

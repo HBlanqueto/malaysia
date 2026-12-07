@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use smithay::backend::input::InputTime;
-use smithay::desktop::{PopupManager, Space, Window};
+use smithay::desktop::{PopupManager, Space, Window, layer_map_for_output};
 use smithay::output::Output;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State as ToplevelState;
 use smithay::utils::{IsAlive, Logical, Rectangle, SERIAL_COUNTER, Serial};
@@ -216,6 +216,12 @@ impl State {
         self.desktops[self.current_desktop].output_geometry(&self.output)
     }
 
+    pub fn work_area(&self) -> Option<Rectangle<i32, Logical>> {
+        let output = self.output_geometry()?;
+        let zone = layer_map_for_output(&self.output).non_exclusive_zone();
+        Some(Rectangle::new(output.loc + zone.loc, zone.size))
+    }
+
     pub fn switch_desktop(&mut self, direction: Direction, time: InputTime) {
         let last = self.desktops.len() - 1;
         if let Some(target) = switch_target(direction, self.current_desktop, last) {
@@ -300,11 +306,13 @@ impl State {
     pub fn focus_top_window(&mut self, serial: Serial) {
         match self.top_window() {
             Some(window) => self.focus_window(&window, serial),
-            None => self
-                .seat
-                .get_keyboard()
-                .unwrap()
-                .set_focus(self, None, serial),
+            None => {
+                let focus = self.exclusive_layer();
+                self.seat
+                    .get_keyboard()
+                    .unwrap()
+                    .set_focus(self, focus, serial)
+            }
         }
     }
 

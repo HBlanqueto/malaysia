@@ -4,7 +4,7 @@ use smithay::backend::renderer::ImportDma;
 use smithay::backend::renderer::utils::on_commit_buffer_handler;
 use smithay::desktop::{
     PopupKeyboardGrab, PopupKind, PopupPointerGrab, PopupUngrabStrategy, Space, Window,
-    find_popup_root_surface, get_popup_toplevel_coords,
+    find_popup_root_surface, get_popup_toplevel_coords, layer_map_for_output,
 };
 use smithay::input::dnd::{DnDGrab, DndGrabHandler, DndTarget, GrabType, Source};
 use smithay::input::pointer::{ClickGrab, CursorImageStatus, Focus, GrabStartData};
@@ -14,7 +14,7 @@ use smithay::reexports::wayland_server::protocol::{
     wl_buffer::WlBuffer, wl_output::WlOutput, wl_seat::WlSeat, wl_surface::WlSurface,
 };
 use smithay::reexports::wayland_server::{Client, Resource};
-use smithay::utils::{IsAlive, Logical, Point, SERIAL_COUNTER, Serial};
+use smithay::utils::{IsAlive, Logical, Point, Rectangle, SERIAL_COUNTER, Serial};
 use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::compositor::{
     CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes, get_parent,
@@ -91,7 +91,7 @@ impl CompositorHandler for State {
         {
             tracing::warn!(%error, "popup configure failed");
         } else {
-            self.commit_wallpaper(&root);
+            self.commit_layer(&root);
         }
     }
 }
@@ -132,7 +132,7 @@ impl XdgShellHandler for State {
     }
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
-        let bounds = self.output_geometry().map(|output| output.size);
+        let bounds = self.work_area().map(|area| area.size);
         surface.with_pending_state(|state| state.bounds = bounds);
         let window = Window::new_wayland_window(surface);
         self.desktops[self.current_desktop].map_element(window.clone(), (0, 0), false);
@@ -232,10 +232,14 @@ impl XdgShellHandler for State {
         let kind = PopupKind::Xdg(surface.clone());
         let Some(root) = find_popup_root_surface(&kind).ok().filter(|root| {
             self.window_for_surface(root).is_some() && focused_root.as_ref() == Some(root)
+                || self.shell_layer(root).is_some()
         }) else {
             surface.send_popup_done();
             return;
         };
+        let keyboardless_layer = self
+            .shell_layer(&root)
+            .is_some_and(|layer| !layer.can_receive_keyboard_focus());
         let Ok(mut grab) = self.popups.grab_popup(root, kind, &self.seat, serial) else {
             return;
         };
@@ -249,8 +253,10 @@ impl XdgShellHandler for State {
             return;
         }
         pointer.set_grab(self, PopupPointerGrab::new(&grab), serial, Focus::Keep);
-        keyboard.set_focus(self, grab.current_grab(), serial);
-        keyboard.set_grab(self, PopupKeyboardGrab::new(&grab), serial);
+        if !keyboardless_layer {
+            keyboard.set_focus(self, grab.current_grab(), serial);
+            keyboard.set_grab(self, PopupKeyboardGrab::new(&grab), serial);
+        }
     }
 
     fn reposition_request(
@@ -310,26 +316,35 @@ impl State {
             .find(|window| window.toplevel().unwrap().wl_surface() == surface)
     }
 
-    fn unconstrain_popup(&self, popup: &PopupSurface) {
+    pub fn unconstrain_popup(&self, popup: &PopupSurface) {
         let kind = PopupKind::Xdg(popup.clone());
-        let Some(window) = find_popup_root_surface(&kind)
-            .ok()
-            .and_then(|root| self.window_for_surface(&root))
-        else {
+        let Some((mut target, root_origin)) = self.popup_bounds(&kind) else {
             return;
         };
-        let (Some(mut target), Some(window_geometry)) = (
-            self.output_geometry(),
-            self.desktops
-                .iter()
-                .find_map(|desktop| desktop.element_geometry(window)),
-        ) else {
-            return;
-        };
-        target.loc -= get_popup_toplevel_coords(&kind) + window_geometry.loc;
+        target.loc -= get_popup_toplevel_coords(&kind) + root_origin;
         popup.with_pending_state(|state| {
             state.geometry = state.positioner.get_unconstrained_geometry(target);
         });
+    }
+
+    fn popup_bounds(
+        &self,
+        kind: &PopupKind,
+    ) -> Option<(Rectangle<i32, Logical>, Point<i32, Logical>)> {
+        let root = find_popup_root_surface(kind).ok()?;
+        if let Some(window) = self.window_for_surface(&root) {
+            let window_geometry = self
+                .desktops
+                .iter()
+                .find_map(|desktop| desktop.element_geometry(window))?;
+            return Some((self.work_area()?, window_geometry.loc));
+        }
+        let layer = self.shell_layer(&root)?;
+        let output = self.output_geometry()?;
+        let layer_origin = layer_map_for_output(&self.output)
+            .layer_geometry(&layer)?
+            .loc;
+        Some((output, output.loc + layer_origin))
     }
 }
 

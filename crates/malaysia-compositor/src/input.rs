@@ -206,15 +206,22 @@ impl State {
                 let expansion_open = self.expansion.open;
                 if state == ButtonState::Pressed && !expansion_open && !pointer.is_grabbed() {
                     self.move_pointer(pointer.current_location(), event.time());
-                    match self.desktops[self.current_desktop]
-                        .element_under(pointer.current_location())
-                        .map(|(window, _)| window.clone())
-                    {
-                        Some(window) => self.focus_window(&window, serial),
-                        None if event.button() == Some(MouseButton::Left) => {
-                            self.press_divider(event.button_code(), event.time(), serial)
+                    match self.shell_under(pointer.current_location()) {
+                        Some((layer, ..)) if layer.can_receive_keyboard_focus() => {
+                            let keyboard = self.seat.get_keyboard().unwrap();
+                            keyboard.set_focus(self, Some(layer.wl_surface().clone()), serial);
                         }
-                        None => {}
+                        Some(_) => {}
+                        None => match self.desktops[self.current_desktop]
+                            .element_under(pointer.current_location())
+                            .map(|(window, _)| window.clone())
+                        {
+                            Some(window) => self.focus_window(&window, serial),
+                            None if event.button() == Some(MouseButton::Left) => {
+                                self.press_divider(event.button_code(), event.time(), serial)
+                            }
+                            None => {}
+                        },
                     }
                 }
                 pointer.button(
@@ -403,7 +410,9 @@ impl State {
         for window in desktop.elements() {
             send_changed_state(window);
         }
-        let surface = focused.toplevel().unwrap().wl_surface().clone();
+        let surface = self
+            .exclusive_layer()
+            .unwrap_or_else(|| focused.toplevel().unwrap().wl_surface().clone());
         self.seat
             .get_keyboard()
             .unwrap()
@@ -417,6 +426,9 @@ impl State {
     ) -> Option<(WlSurface, Point<f64, Logical>)> {
         if self.expansion.open {
             return None;
+        }
+        if let Some((_, surface, at)) = self.shell_under(location) {
+            return Some((surface, at));
         }
         self.desktops[self.current_desktop]
             .element_under(location)
