@@ -840,6 +840,13 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   shortcuts at the right, as in its window. Not checked: headers, badges and the minimized mark on screen; another app's
   menus; light.
 
+- A dark menu's outline goes all around (step 67, 2026-12-07), nested with
+  Fushi: the owner chose to darken the pixel above and below a menu at
+  half the sides' strength, a departure from Finder's measured menu,
+  which has none there. A bar menu's top edge now reads over a bright
+  wallpaper, and a context menu's top and bottom match its sides. Not
+  checked: light (unchanged), popovers (unchanged).
+
 - The bar's menus open one point below it (step 66, 2026-12-07), nested
   with Fushi in dark: File's top edge no longer meets the bar; the point
   between them shows what is under the bar and the menu's rim runs along
