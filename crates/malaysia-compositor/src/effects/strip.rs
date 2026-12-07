@@ -15,8 +15,8 @@ use smithay::wayland::compositor::with_states;
 
 use super::label::{Name, centred};
 use super::{
-    Backdrop, Badge, Clipped, Effects, Lines, Placement, Shadow, blur, material_area, pixels,
-    shadow, solid,
+    Backdrop, Badge, Clipped, Effects, Lines, Lining, Placement, Shadow, blur, material_area,
+    pixels, shadow, solid,
 };
 use crate::protocols::effects::{MAX_RECTS, committed};
 use crate::state::Element;
@@ -111,8 +111,7 @@ impl Effects {
                 self.style,
                 self.shape(bounds, 0.0),
                 pixels(f64::from(ctdesign::SPACES_RING_WIDTH), scale),
-                self.strip.ring_color,
-                Rgba::TRANSPARENT,
+                Lining::plain(self.strip.ring_color, Rgba::TRANSPARENT),
                 self.lines.clone(),
             )));
         }

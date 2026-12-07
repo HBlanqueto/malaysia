@@ -6,7 +6,7 @@ use smithay::backend::renderer::utils::CommitCounter;
 use smithay::utils::user_data::UserDataMap;
 use smithay::utils::{Buffer, Physical, Rectangle, Scale, Size};
 
-pub struct Shaded<const N: usize> {
+pub struct Shaded<const N: usize, const TAG: u8 = 0> {
     pub(super) id: Id,
     pub(super) commit: CommitCounter,
     pub(super) area: Rectangle<i32, Physical>,
@@ -15,7 +15,7 @@ pub struct Shaded<const N: usize> {
     pub(super) uniforms: [Uniform<'static>; N],
 }
 
-impl<const N: usize> Element for Shaded<N> {
+impl<const N: usize, const TAG: u8> Element for Shaded<N, TAG> {
     fn id(&self) -> &Id {
         &self.id
     }
@@ -37,7 +37,7 @@ impl<const N: usize> Element for Shaded<N> {
     }
 }
 
-impl<const N: usize> RenderElement<GlesRenderer> for Shaded<N> {
+impl<const N: usize, const TAG: u8> RenderElement<GlesRenderer> for Shaded<N, TAG> {
     fn draw(
         &self,
         frame: &mut GlesFrame<'_, '_>,

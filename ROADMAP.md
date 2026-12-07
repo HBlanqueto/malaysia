@@ -842,14 +842,21 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   hidden; headers, badges and the minimized mark on screen; another app's
   menus; light.
 
+- Finder's dark menu and popover frames (step 64, 2026-12-07), nested
+  with Fushi in dark: a context menu and a bar menu get the measured
+  outline, darker at the sides, the light rim inside their top and the
+  menu shadow; the Tags popover gets its own outline, rim and shadow. A
+  bar menu open over Fushi leaves its window main: the sidebar keeps its
+  glass, pixel for pixel. Not checked: the rim's rows measured against
+  Finder, light (unchanged), tooltips (unchanged).
+
 - Popup frames and the popover arrow (step 63, 2026-12-07), nested with
   Fushi: the Edit Tags popover has an arrow on its top edge pointing at
   the Tags button, with the material, the outline and the shadow following
   it, and a context menu keeps its outline and shadow. Not checked: the
   arrow on other edges or clamped near a corner, the appear spring from
   the tip, light, tooltips, a sheet opened as a popup (it gets the menu's
-  shadow), the dark menu and popover rim, outline and shadow tokens, which
-  are not drawn yet; serving `window_style` 3 to 9 is not done, as it
+  shadow); serving `window_style` 3 to 9 is not done, as it
   would promise panels, cards, Dock plates and slider knobs.
 
 - The menu bar in full screen (step 62, 2026-12-07), nested with Fushi:

@@ -45,6 +45,7 @@ use crate::windows::popover::appearing;
 use crate::windows::sheet::sheet_parent;
 use corner::Curve;
 use label::Labels;
+use lines::Lining;
 use strip::Chrome;
 
 pub struct Placement {
@@ -121,6 +122,32 @@ const ALERT_SHADOW: [ctdesign::BoxShadow; 2] = [
     ctdesign::GLASS_ALERT_LIGHT_SHADOW,
     ctdesign::GLASS_ALERT_DARK_SHADOW,
 ];
+
+const MENU_OUTLINE_DARK: [f32; 4] = ctdesign::GLASS_MENU_OUTLINE_DARK;
+
+const MENU_LINING_DARK: Lining = Lining {
+    outline: outside([MENU_OUTLINE_DARK[0], MENU_OUTLINE_DARK[1]]),
+    side_outline: outside([MENU_OUTLINE_DARK[2], MENU_OUTLINE_DARK[3]]),
+    inner_line: [0.0; 4],
+    rim: ctdesign::GLASS_MENU_RIM_DARK,
+};
+
+const POPOVER_LINING_DARK: Lining = Lining {
+    outline: outside(ctdesign::GLASS_POPOVER_OUTLINE_DARK),
+    side_outline: outside(ctdesign::GLASS_POPOVER_OUTLINE_DARK),
+    inner_line: [0.0; 4],
+    rim: [
+        ctdesign::GLASS_POPOVER_RIM_DARK[0],
+        ctdesign::GLASS_POPOVER_RIM_DARK[1],
+        0.0,
+        0.0,
+        0.0,
+    ],
+};
+
+const fn outside([gain, offset]: [f32; 2]) -> [f32; 4] {
+    [offset, offset, offset, 1.0 - gain]
+}
 
 #[derive(Clone, Copy, PartialEq)]
 struct Look {
@@ -443,8 +470,7 @@ impl Effects {
                 self.style,
                 self.shape(ring, shape.radius + offset as f32),
                 pixels(f64::from(ctdesign::EXPANSION_HOVER_RING_WIDTH), scale),
-                self.strip.ring_color,
-                ctdesign::Rgba::TRANSPARENT,
+                Lining::plain(self.strip.ring_color, ctdesign::Rgba::TRANSPARENT),
                 self.lines.clone(),
             )));
         }
@@ -454,8 +480,7 @@ impl Effects {
                 drawn.commit,
                 shape,
                 width,
-                outline,
-                inner_line,
+                Lining::plain(outline, inner_line),
                 self.lines.clone(),
             )));
         }
@@ -577,15 +602,21 @@ impl Effects {
             cut.expansion,
         );
         let arrow = cut.arrow.map(|(_, arrow)| arrow);
-        let box_shadow = match arrow {
-            Some(_) => POPOVER_SHADOW[usize::from(self.dark)],
-            None => self.shadow_scheme.inactive,
-        };
         let shadow_scale = scale * cut.expansion;
         let width = pixels(f64::from(ctdesign::FRAME_LINE_WIDTH), scale);
         with_states(popup.wl_surface(), |states| {
             let effect = effects::committed(states);
-            effect.kind?;
+            let tooltip = effect.kind? == effects::Kind::Material(Wire::ToolTip);
+            let inactive = Lining::plain(
+                self.lines_scheme.outer_inactive,
+                self.lines_scheme.inner_inactive,
+            );
+            let (lining, box_shadow) = match (arrow, self.dark) {
+                (Some(_), true) => (POPOVER_LINING_DARK, POPOVER_SHADOW[1]),
+                (Some(_), false) => (inactive, POPOVER_SHADOW[0]),
+                (None, true) if !tooltip => (MENU_LINING_DARK, ctdesign::GLASS_MENU_DARK_SHADOW),
+                (None, _) => (inactive, self.shadow_scheme.inactive),
+            };
             let shape = Shape {
                 arrow: arrow.unwrap_or_default(),
                 ..self.shape(bounds, effect.radius as f32 * shadow_scale as f32)
@@ -607,8 +638,7 @@ impl Effects {
                 drawn.commit,
                 shape,
                 width,
-                self.lines_scheme.outer_inactive,
-                self.lines_scheme.inner_inactive,
+                lining,
                 self.lines.clone(),
             );
             let mut shadow = Shadow::new(
