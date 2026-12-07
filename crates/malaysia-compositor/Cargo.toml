@@ -15,3 +15,4 @@ smithay.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 wayland-client = "0.31.15"
+wayland-protocols-plasma = { version = "0.3.12", default-features = false, features = ["server"] }

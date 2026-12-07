@@ -150,6 +150,10 @@ impl XdgShellHandler for State {
         self.forget_full_screen(&surface);
         self.forget_expansion_app(&surface);
         self.arrange_expansion();
+        if self.global_menu.toplevel.as_ref() == Some(surface.wl_surface()) {
+            self.global_menu.toplevel = None;
+            self.send_menu();
+        }
         let keyboard = self.seat.get_keyboard().unwrap();
         if keyboard
             .current_focus()
@@ -360,6 +364,14 @@ impl SeatHandler for State {
     fn focus_changed(&mut self, seat: &Seat<Self>, focused: Option<&WlSurface>) {
         let client = focused.and_then(|surface| self.display_handle.get_client(surface.id()).ok());
         set_data_device_focus(&self.display_handle, seat, client);
+        match focused {
+            None => self.global_menu.toplevel = None,
+            Some(surface) if self.window_for_surface(surface).is_some() => {
+                self.global_menu.toplevel = Some(surface.clone())
+            }
+            Some(_) => return,
+        }
+        self.send_menu();
     }
 
     fn cursor_image(&mut self, _seat: &Seat<Self>, image: CursorImageStatus) {

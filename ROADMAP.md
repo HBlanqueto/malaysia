@@ -119,6 +119,7 @@ scale of 5/3):
 | 57 | `limitless_effects_v1` at version 2: a glass says which place it is, and the `inspector` material, on BarrierKit `3993d9fa` | in dark, Fushi's toolbar capsules take Finder's own toolbar look: darker than the generic glass, a bright rim only along the top and bottom, a dark outline at the ends, and flat with only an outline when the window is not main; its preview pane is the inspector material | done |
 | 58 | `xdg_wm_dialog_v1`: a child window that says it is modal is a sheet | Fushi's Go to Folder sheet has the sheet's own soft shadow, and the window under it keeps the look of the main window, its title, its bars and its shadow, instead of going grey | done |
 | 59 | wlr-layer-shell's Top and Overlay layers for `malaysia-shell`, and a work area | a panel of the shell sits over the top edge of every Desktop, takes clicks and popups, and new windows and tiles start below it; it fades out when Expansion opens | done |
+| 60 | `org_kde_kwin_appmenu` and `limitless_focus_v1` at version 6 with its `menu` event, on BarrierKit `a3dfec22` | an app tells the compositor where its menus are, and the shell is told the menus of the window that has the keyboard | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -829,6 +830,14 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   one level of the token. Not checked: light, the inspector's new fills,
   the toolbar place's rim from `ctdesign`, a 64 point glass, which is now
   small.
+
+- The global menu wire (step 60, 2026-12-07), nested with Fushi on a
+  session bus of its own: Fushi binds the appmenu manager and gives its
+  window the address `:1.0`, `/MenuBar/0`, with no protocol error. The
+  `menu` event reaches no client yet: the menu bar is the next step.
+  `limitless_focus_v1` 6 also promises `bar`, `bar_height`, `desktop` and
+  `glass`, which are not sent yet, so a BarrierKit app in full screen shows
+  no title bar until the full screen step.
 
 - Top and Overlay layers (step 59, 2026-12-07), nested on llvmpipe in the
   box of `vm.sh` at scale 1, with the shell kit's sample panel run as

@@ -11,9 +11,11 @@ use smithay::reexports::wayland_server::{Client, DataInit, DisplayHandle, New, R
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::{Dispatch2, GlobalDispatch2};
 
+use crate::protocols::appmenu::MenuAddress;
+use crate::protocols::sibling;
 use crate::state::State;
 
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 6;
 
 #[derive(Default)]
 struct Followers {
@@ -34,6 +36,52 @@ pub fn send_wallpaper(surface: &WlSurface, rgb: u32) {
             }
         }
     });
+}
+
+#[derive(Default)]
+pub struct GlobalMenu {
+    pub toplevel: Option<WlSurface>,
+    sent: (String, String),
+    followers: Vec<LimitlessFocusSurfaceV1>,
+}
+
+fn update_sent(sent: &mut (String, String), service: &str, path: &str) -> bool {
+    if sent.0 == service && sent.1 == path {
+        return false;
+    }
+    sent.0.clear();
+    sent.0.push_str(service);
+    sent.1.clear();
+    sent.1.push_str(path);
+    true
+}
+
+impl State {
+    pub fn send_menu(&mut self) {
+        let GlobalMenu {
+            toplevel,
+            sent,
+            followers,
+        } = &mut self.global_menu;
+        let changed = match toplevel.as_ref().filter(|surface| surface.is_alive()) {
+            Some(surface) => with_states(surface, |states| {
+                match states.data_map.get::<MenuAddress>() {
+                    Some(address) => {
+                        let address = address.0.borrow();
+                        update_sent(sent, &address.0, &address.1)
+                    }
+                    None => update_sent(sent, "", ""),
+                }
+            }),
+            None => update_sent(sent, "", ""),
+        };
+        if changed {
+            followers.retain(Resource::is_alive);
+            for follower in followers.iter() {
+                follower.menu(sent.0.clone(), sent.1.clone());
+            }
+        }
+    }
 }
 
 pub struct FocusManager;
@@ -57,14 +105,21 @@ impl Dispatch2<LimitlessFocusManagerV1, State> for FocusManager {
     fn request(
         &self,
         state: &mut State,
-        _client: &Client,
+        client: &Client,
         _resource: &LimitlessFocusManagerV1,
         request: limitless_focus_manager_v1::Request,
-        _dhandle: &DisplayHandle,
+        dhandle: &DisplayHandle,
         data_init: &mut DataInit<'_, State>,
     ) {
         if let limitless_focus_manager_v1::Request::GetFocusSurface { id, surface } = request {
             let resource = data_init.init(id, FocusSurface);
+            if resource.version() >= limitless_focus_surface_v1::EVT_MENU_SINCE
+                && sibling::runs_sibling(client, dhandle, "malaysia-shell")
+            {
+                let sent = &state.global_menu.sent;
+                resource.menu(sent.0.clone(), sent.1.clone());
+                state.global_menu.followers.push(resource.clone());
+            }
             if resource.version() >= limitless_focus_surface_v1::EVT_WALLPAPER_SINCE {
                 with_states(&surface, |states| {
                     let followers = states.data_map.get_or_insert(Followers::default);

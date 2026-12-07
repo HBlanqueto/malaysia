@@ -39,13 +39,15 @@ use smithay::wayland::shm::ShmState;
 use smithay::wayland::socket::ListeningSocketSource;
 use smithay::wayland::viewporter::ViewporterState;
 use tracing_subscriber::{filter::Targets, fmt, prelude::*};
+use wayland_protocols_plasma::appmenu::server::org_kde_kwin_appmenu_manager::OrgKdeKwinAppmenuManager;
 
 use crate::backend::drm::Drm;
 use crate::backend::winit::Winit;
 use crate::input::{REPEAT_DELAY, REPEAT_RATE};
+use crate::protocols::appmenu::AppmenuManager;
 use crate::protocols::effects::EffectsManager;
 use crate::protocols::expansion_toggle::ExpansionToggle;
-use crate::protocols::focus::FocusManager;
+use crate::protocols::focus::{FocusManager, GlobalMenu};
 use crate::protocols::window_style::WindowStyle;
 use crate::state::{Backend, ClientState, State};
 use crate::workspaces::expansion::Expansion;
@@ -147,6 +149,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     display_handle
         .create_global::<State, LimitlessEffectsV1, _>(protocols::effects::VERSION, EffectsManager);
+    display_handle.create_global::<State, OrgKdeKwinAppmenuManager, _>(
+        protocols::appmenu::VERSION,
+        AppmenuManager,
+    );
 
     let mut dmabuf_state = DmabufState::new();
     match dmabuf_feedback(&mut backend) {
@@ -191,6 +197,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         frame_elements: Vec::new(),
         wallpaper_sample: None,
         wallpaper_changed: false,
+        global_menu: GlobalMenu::default(),
     };
     if let Err(error) = config::watch_appearance(&state.loop_handle) {
         tracing::warn!(%error, "the appearance is not followed live");

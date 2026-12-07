@@ -36,6 +36,7 @@ use crate::effects::{
     Backdrop, Badge, Clipped, Effects, Glass, Lines, Name, Placement, Shadow, Title, round_edges,
 };
 use crate::layers::push_shell;
+use crate::protocols::focus::GlobalMenu;
 use crate::wallpaper::tint::Sample;
 use crate::wallpaper::{send_wallpaper_frames, update_wallpaper_scanout, wallpapers};
 use crate::windows::sheet::main_window;
@@ -480,6 +481,7 @@ pub struct State {
     pub frame_elements: Vec<Element>,
     pub wallpaper_sample: Option<Sample>,
     pub wallpaper_changed: bool,
+    pub global_menu: GlobalMenu,
 }
 
 #[derive(Default)]

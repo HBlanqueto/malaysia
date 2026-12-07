@@ -9,9 +9,9 @@ license = "MIT"
 
 [workspace.dependencies]
 smithay = { git = "https://github.com/Smithay/smithay", rev = "65aa86fa5236e41775c313408102a5d5c2d1e2ca", default-features = false, features = ["backend_gbm", "backend_libinput", "backend_session_libseat", "backend_udev", "backend_winit", "desktop", "renderer_gl", "wayland_frontend"] }
-ctdesign = { git = "https://github.com/HBlanqueto/barrierkit", rev = "6bf95d10914a0a1f08099481fb4d94a8a564d68d", default-features = false }
-ctappearance = { git = "https://github.com/HBlanqueto/barrierkit", rev = "6bf95d10914a0a1f08099481fb4d94a8a564d68d", default-features = false }
-limitless = { git = "https://github.com/HBlanqueto/barrierkit", rev = "6bf95d10914a0a1f08099481fb4d94a8a564d68d", default-features = false, features = ["client", "server"] }
+ctdesign = { git = "https://github.com/HBlanqueto/barrierkit", rev = "a3dfec22e9712a9d471657b2fe7ca105e62b8b62", default-features = false }
+ctappearance = { git = "https://github.com/HBlanqueto/barrierkit", rev = "a3dfec22e9712a9d471657b2fe7ca105e62b8b62", default-features = false }
+limitless = { git = "https://github.com/HBlanqueto/barrierkit", rev = "a3dfec22e9712a9d471657b2fe7ca105e62b8b62", default-features = false, features = ["client", "server"] }
 cosmic-text = { version = "0.19.0", default-features = false, features = ["std", "swash", "fontconfig"] }
 calloop = { version = "0.14.5", default-features = false, features = ["signals"] }
 tracing = "0.1"
