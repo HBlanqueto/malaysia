@@ -360,19 +360,20 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   macOS: the reference blurs the last point inside the edge and this does
   not; a glass has no shadow; while a popover grows or Expansion is open a
   glass is the flat veil of step 49.
-- Sheets (step 58). A child window with the modal hint of `xdg-dialog-v1`
-  is a sheet: its shadow is `ctdesign`'s sheet shadow, a Gaussian of 7.5
-  points moved down 7, in place of the window's, and while it is the
-  topmost window its parent stays the main window for the compositor, with
-  its shadow, its frame lines and its live materials, and for the app,
-  which is told it is still active. The keyboard stays with the sheet. An
-  alert is a sheet here, with the sheet's shadow and the window's corner,
-  until BarrierKit says which it is. A sheet stays above its parent: a
-  click on the parent raises the sheet with it and the keyboard goes to
-  the sheet; the sheet does not move with its parent. The tiling and full
-  screen keys act on the sheet, and Expansion shows it as a window of its
-  own. A GTK or Qt dialog that is modal and has a parent gets the sheet's
-  shadow too.
+- Sheets (step 58). A child window with the modal hint of `xdg-dialog-v1` is
+  a sheet: its shadow is `ctdesign`'s sheet shadow, a Gaussian of 7.5 points
+  moved down 7, in place of the window's, and while it is the topmost window
+  its parent stays the main window for the compositor, with its shadow, its
+  frame lines and its live materials, and for the app, which is told it is
+  still active. The keyboard stays with the sheet. An alert's panel asks for
+  the `alert` material: its window then takes the alert's flat tint, 45 in
+  dark, the alert's shadow and the panel's corner of 26 points; a sheet
+  likewise takes its panel's corner. A light alert is the sheet's material,
+  since its tint is not measured. A sheet stays above its parent: a click on
+  the parent raises the sheet with it and the keyboard goes to the sheet;
+  the sheet does not move with its parent. The tiling and full screen keys
+  act on the sheet, and Expansion shows it as a window of its own. A GTK or
+  Qt dialog that is modal and has a parent gets the sheet's shadow too.
 - The toolbar place (step 57). A glass that says it is a `toolbar_group`
   is drawn, in dark, with Finder's toolbar look in place of the generic
   one: its face is a gain and an offset on what it captures, 0.46 c + 32
@@ -820,6 +821,13 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   Desktop switch with two Desktops, a drag with no data source, the icon
   on the direct backend, where it is drawn in the frame and never on a
   plane, a second `start_drag` with the same click, and a scale above 1.
+
+- Alerts (2026-12-07), nested on llvmpipe in the box of `vm.sh` at scale
+  1 with Fushi: the Empty Trash alert asks for the `alert` material and
+  reads a flat 45, 45, 46 with a corner of 26; under it the shadow is about
+  one level of the token. Not checked: light, the inspector's new fills,
+  the toolbar place's rim from `ctdesign`, a 64 point glass, which is now
+  small.
 
 - Sheets (step 58, 2026-12-01), nested on llvmpipe in the box of `vm.sh`
   at scale 1 with Fushi: the app's trace shows the modal hint sent and the
