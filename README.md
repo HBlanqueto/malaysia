@@ -14,7 +14,9 @@ the macOS shadow, stronger under the main window. A client on
 wlr-layer-shell's Background layer, `malaysia-wallpaper`, is the wallpaper of
 every Desktop; no other program may be the wallpaper. The shell, `malaysia-shell`, may
 place surfaces on the Top and Overlay layers; their exclusive zones shrink
-the area where windows are placed and tiled. A BarrierKit app that
+the area where windows are placed and tiled. Its menu bar, `malaysia-shell menubar`,
+shows the focused app's menus, which apps publish with `org_kde_kwin_appmenu`
+and `com.canonical.dbusmenu`, and the clock. A BarrierKit app that
 asks for it through `limitless_effects_v1` gets a material or a glass behind
 that part of its window, of its bars or of a popup: what is under it blurred
 and veiled, cut to the corner the app gives. The sidebar, menus, popovers,

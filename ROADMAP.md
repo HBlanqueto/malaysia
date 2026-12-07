@@ -120,6 +120,7 @@ scale of 5/3):
 | 58 | `xdg_wm_dialog_v1`: a child window that says it is modal is a sheet | Fushi's Go to Folder sheet has the sheet's own soft shadow, and the window under it keeps the look of the main window, its title, its bars and its shadow, instead of going grey | done |
 | 59 | wlr-layer-shell's Top and Overlay layers for `malaysia-shell`, and a work area | a panel of the shell sits over the top edge of every Desktop, takes clicks and popups, and new windows and tiles start below it; it fades out when Expansion opens | done |
 | 60 | `org_kde_kwin_appmenu` and `limitless_focus_v1` at version 6 with its `menu` event, on BarrierKit `a3dfec22` | an app tells the compositor where its menus are, and the shell is told the menus of the window that has the keyboard | done |
+| 61 | `malaysia-shell menubar`, the global menu bar | a bar 30 points high across the top shows the system symbol, the focused app's menus with its name in bold, and the clock; its menus open with the menu material; with no window it shows Fushi's | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -830,6 +831,17 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   one level of the token. Not checked: light, the inspector's new fills,
   the toolbar place's rim from `ctdesign`, a 64 point glass, which is now
   small.
+
+- The menu bar (step 61, 2026-12-07), nested on llvmpipe in the box of
+  `vm.sh` with Fushi and a session bus of its own: with a Fushi window it
+  shows the system symbol, Fushi in bold, File to Help and the clock; with
+  no window it shows the windowless Fushi's menus; File and Edit open with
+  the menu material. Not checked: choosing an item (New Fushi Window did
+  not open a window in the run), keyboard in an open menu, another app's
+  menus, light, hover between titles, the highlight of an open title,
+  shortcuts in the menus, About and Settings, which do nothing yet. The
+  system symbol is a stand-in. The workspace now builds BarrierKit's Skia
+  through the flake.
 
 - The global menu wire (step 60, 2026-12-07), nested with Fushi on a
   session bus of its own: Fushi binds the appmenu manager and gives its

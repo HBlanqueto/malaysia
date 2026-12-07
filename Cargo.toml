@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/malaysia-compositor", "crates/malaysia-wallpaper"]
+members = ["crates/malaysia-compositor", "crates/malaysia-shell", "crates/malaysia-wallpaper"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,9 +9,10 @@ license = "MIT"
 
 [workspace.dependencies]
 smithay = { git = "https://github.com/Smithay/smithay", rev = "65aa86fa5236e41775c313408102a5d5c2d1e2ca", default-features = false, features = ["backend_gbm", "backend_libinput", "backend_session_libseat", "backend_udev", "backend_winit", "desktop", "renderer_gl", "wayland_frontend"] }
-ctdesign = { git = "https://github.com/HBlanqueto/barrierkit", rev = "a3dfec22e9712a9d471657b2fe7ca105e62b8b62", default-features = false }
-ctappearance = { git = "https://github.com/HBlanqueto/barrierkit", rev = "a3dfec22e9712a9d471657b2fe7ca105e62b8b62", default-features = false }
-limitless = { git = "https://github.com/HBlanqueto/barrierkit", rev = "a3dfec22e9712a9d471657b2fe7ca105e62b8b62", default-features = false, features = ["client", "server"] }
+ctdesign = { git = "https://github.com/HBlanqueto/barrierkit", rev = "08300dea41fdc187c49a428c1ed96d8d0122803e", default-features = false }
+ctappearance = { git = "https://github.com/HBlanqueto/barrierkit", rev = "08300dea41fdc187c49a428c1ed96d8d0122803e", default-features = false }
+bk = { git = "https://github.com/HBlanqueto/barrierkit", rev = "08300dea41fdc187c49a428c1ed96d8d0122803e", default-features = false, features = ["a11y", "shell"] }
+limitless = { git = "https://github.com/HBlanqueto/barrierkit", rev = "08300dea41fdc187c49a428c1ed96d8d0122803e", default-features = false, features = ["client", "server"] }
 cosmic-text = { version = "0.19.0", default-features = false, features = ["std", "swash", "fontconfig"] }
 calloop = { version = "0.14.5", default-features = false, features = ["signals"] }
 tracing = "0.1"

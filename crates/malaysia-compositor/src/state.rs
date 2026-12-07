@@ -94,7 +94,7 @@ pub fn elements(
     let carried = slide.and_then(|slide| slide.carried.as_ref());
     let vacated = slide.and_then(|slide| slide.vacated);
     let scale = output.current_scale().fractional_scale();
-    push_shell(renderer, layers, expansion, scale, frame);
+    push_shell(renderer, effects, layers, expansion, scale, frame);
     let width = output.current_mode().map_or(0, |mode| mode.size.w);
     let height = output.current_mode().map_or(0, |mode| mode.size.h);
     let stride = stride(width, scale);

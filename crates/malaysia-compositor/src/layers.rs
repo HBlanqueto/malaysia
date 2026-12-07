@@ -1,4 +1,5 @@
-use smithay::backend::renderer::element::AsRenderElements;
+use smithay::backend::renderer::element::Kind;
+use smithay::backend::renderer::element::surface::render_elements_from_surface_tree;
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::desktop::{LayerMap, LayerSurface, WindowSurfaceType, layer_map_for_output};
 use smithay::reexports::wayland_server::Resource;
@@ -10,6 +11,7 @@ use smithay::wayland::shell::wlr_layer::{
 };
 use smithay::wayland::shell::xdg::PopupSurface;
 
+use crate::effects::Effects;
 use crate::protocols::sibling;
 use crate::state::{Element, State};
 use crate::workspaces::expansion::Expansion;
@@ -28,6 +30,7 @@ fn shown(expansion: &Expansion) -> impl Iterator<Item = (Layer, f32)> {
 
 pub fn push_shell(
     renderer: &mut GlesRenderer,
+    effects: &Effects,
     layers: &LayerMap,
     expansion: &Expansion,
     scale: f64,
@@ -38,11 +41,15 @@ pub fn push_shell(
             let Some(geometry) = layers.layer_geometry(surface) else {
                 continue;
             };
-            frame.extend(surface.render_elements::<Element>(
+            let location = geometry.loc.to_physical_precise_round(scale);
+            effects.push_layer_popups(renderer, surface, location, alpha, scale, frame);
+            frame.extend(render_elements_from_surface_tree::<_, Element>(
                 renderer,
-                geometry.loc.to_physical_precise_round(scale),
-                scale.into(),
+                surface.wl_surface(),
+                location,
+                scale,
                 alpha,
+                Kind::Unspecified,
             ));
         }
     }

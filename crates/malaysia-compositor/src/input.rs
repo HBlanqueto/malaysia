@@ -16,6 +16,7 @@ use smithay::reexports::wayland_server::protocol::{
     wl_data_source::WlDataSource, wl_surface::WlSurface,
 };
 use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Serial, Size};
+use smithay::wayland::shell::wlr_layer::KeyboardInteractivity;
 
 use crate::state::{Backend, State};
 use crate::windows::sheet::{main_window, modal_child};
@@ -207,7 +208,10 @@ impl State {
                 if state == ButtonState::Pressed && !expansion_open && !pointer.is_grabbed() {
                     self.move_pointer(pointer.current_location(), event.time());
                     match self.shell_under(pointer.current_location()) {
-                        Some((layer, ..)) if layer.can_receive_keyboard_focus() => {
+                        Some((layer, ..))
+                            if layer.cached_state().keyboard_interactivity
+                                == KeyboardInteractivity::Exclusive =>
+                        {
                             let keyboard = self.seat.get_keyboard().unwrap();
                             keyboard.set_focus(self, Some(layer.wl_surface().clone()), serial);
                         }

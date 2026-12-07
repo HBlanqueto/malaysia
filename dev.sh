@@ -21,6 +21,10 @@ if [ -n "$picture" ]; then
     WAYLAND_DISPLAY=$socket target/debug/malaysia-wallpaper "$picture" &
     client=$!
 fi
+WAYLAND_DISPLAY=$socket target/debug/malaysia-shell menubar &
+client="$client $!"
+WAYLAND_DISPLAY=$socket fushi --gapplication-service &
+client="$client $!"
 WAYLAND_DISPLAY=$socket foot &
 client="$client $!"
 echo "$socket  (more clients: WAYLAND_DISPLAY=$socket <program>)"

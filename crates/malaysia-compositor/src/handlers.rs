@@ -3,8 +3,8 @@ use smithay::backend::input::InputTime;
 use smithay::backend::renderer::ImportDma;
 use smithay::backend::renderer::utils::on_commit_buffer_handler;
 use smithay::desktop::{
-    PopupKeyboardGrab, PopupKind, PopupPointerGrab, PopupUngrabStrategy, Space, Window,
-    find_popup_root_surface, get_popup_toplevel_coords, layer_map_for_output,
+    PopupKeyboardGrab, PopupKind, PopupManager, PopupPointerGrab, PopupUngrabStrategy, Space,
+    Window, find_popup_root_surface, get_popup_toplevel_coords, layer_map_for_output,
 };
 use smithay::input::dnd::{DnDGrab, DndGrabHandler, DndTarget, GrabType, Source};
 use smithay::input::pointer::{ClickGrab, CursorImageStatus, Focus, GrabStartData};
@@ -28,6 +28,7 @@ use smithay::wayland::selection::SelectionHandler;
 use smithay::wayland::selection::data_device::{
     DataDeviceHandler, DataDeviceState, WaylandDndGrabHandler, set_data_device_focus,
 };
+use smithay::wayland::shell::wlr_layer::KeyboardInteractivity;
 use smithay::wayland::shell::xdg::dialog::{ToplevelDialogHint, XdgDialogHandler};
 use smithay::wayland::shell::xdg::{
     PopupSurface, PositionerState, ToplevelSurface, XDG_POPUP_ROLE, XdgShellHandler, XdgShellState,
@@ -223,6 +224,18 @@ impl XdgShellHandler for State {
         let pointer = self.seat.get_pointer().unwrap();
         if pointer.with_grab(|_, grab| grab.is::<PopupPointerGrab<State>>()) == Some(true) {
             self.move_pointer(pointer.current_location(), InputTime::now());
+        }
+        let menu_closed_on_bar = keyboard
+            .current_focus()
+            .and_then(|focus| self.shell_layer(&focus))
+            .is_some_and(|layer| {
+                layer.cached_state().keyboard_interactivity != KeyboardInteractivity::Exclusive
+                    && PopupManager::popups_for_surface(layer.wl_surface())
+                        .next()
+                        .is_none()
+            });
+        if menu_closed_on_bar {
+            self.focus_top_window(SERIAL_COUNTER.next_serial());
         }
         self.needs_redraw = true;
     }

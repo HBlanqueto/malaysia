@@ -1,0 +1,23 @@
+[package]
+name = "malaysia-shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-io = "2"
+bk.workspace = true
+ctappearance.workspace = true
+ctdesign.workspace = true
+freya-core = "=0.5.3"
+futures-channel = "0.3"
+futures-util = "0.3"
+i18n-embed = { version = "0.16", features = ["fluent-system"] }
+i18n-embed-fl = "0.10"
+limitless.workspace = true
+rust-embed = "8"
+torin = "=0.5.3"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+zbus = "5"

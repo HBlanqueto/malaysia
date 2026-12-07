@@ -20,7 +20,7 @@ use smithay::backend::renderer::element::utils::{CropRenderElement, RescaleRende
 use smithay::backend::renderer::element::{Element as _, Id, Kind};
 use smithay::backend::renderer::gles::{GlesError, GlesPixelProgram, GlesRenderer, GlesTexProgram};
 use smithay::backend::renderer::utils::CommitCounter;
-use smithay::desktop::{PopupManager, Window};
+use smithay::desktop::{LayerSurface, PopupManager, Window};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{FrameExtents, Logical, Physical, Point, Rectangle, Size};
 use smithay::wayland::compositor::{
@@ -371,31 +371,23 @@ impl Effects {
             },
         );
         let blurred = main && expansion == 1.0;
-        for (popup, popup_offset) in PopupManager::popups_for_surface(surface) {
-            let offset = (window.geometry().loc + popup_offset - popup.geometry().loc)
-                .to_physical_precise_round(scale);
-            let appearing = appearing(&popup, popup_offset);
-            let factor = appearing.map_or(1.0, |(factor, _)| factor);
-            let cut = Cut {
-                window: None,
-                expansion: factor,
-                grown_from: appearing.map(|(_, anchor)| {
-                    location + (window.geometry().loc + anchor).to_physical_precise_round(scale)
-                }),
-                opacity: factor.clamp(0.0, 1.0) as f32,
-                blurred: blurred && factor >= 1.0,
-                main,
-                commit: drawn.commit,
-            };
-            self.push_tree(
-                renderer,
-                popup.wl_surface(),
-                location + offset,
-                &cut,
-                scale,
-                frame,
-            );
-        }
+        let base = Cut {
+            window: None,
+            expansion: 1.0,
+            grown_from: None,
+            opacity: 1.0,
+            blurred,
+            main,
+            commit: drawn.commit,
+        };
+        self.push_popups(
+            renderer,
+            surface,
+            (location, window.geometry().loc),
+            &base,
+            scale,
+            frame,
+        );
         let (outline, inner_line) = if main {
             (self.lines_scheme.outer, self.lines_scheme.inner)
         } else {
@@ -456,6 +448,70 @@ impl Effects {
             ctdesign::WINDOW_SHADOW_SPREAD * shadow_scale as f32,
             self.shadow.clone(),
         )));
+    }
+
+    pub fn push_layer_popups(
+        &self,
+        renderer: &mut GlesRenderer,
+        layer: &LayerSurface,
+        location: Point<i32, Physical>,
+        opacity: f32,
+        scale: f64,
+        frame: &mut Vec<Element>,
+    ) {
+        let base = Cut {
+            window: None,
+            expansion: 1.0,
+            grown_from: None,
+            opacity,
+            blurred: true,
+            main: true,
+            commit: CommitCounter::default(),
+        };
+        self.push_popups(
+            renderer,
+            layer.wl_surface(),
+            (location, Point::default()),
+            &base,
+            scale,
+            frame,
+        );
+    }
+
+    fn push_popups(
+        &self,
+        renderer: &mut GlesRenderer,
+        surface: &WlSurface,
+        (location, geometry_loc): (Point<i32, Physical>, Point<i32, Logical>),
+        base: &Cut,
+        scale: f64,
+        frame: &mut Vec<Element>,
+    ) {
+        for (popup, popup_offset) in PopupManager::popups_for_surface(surface) {
+            let offset = (geometry_loc + popup_offset - popup.geometry().loc)
+                .to_physical_precise_round(scale);
+            let appearing = appearing(&popup, popup_offset);
+            let factor = appearing.map_or(1.0, |(factor, _)| factor);
+            let cut = Cut {
+                window: None,
+                expansion: factor,
+                grown_from: appearing.map(|(_, anchor)| {
+                    location + (geometry_loc + anchor).to_physical_precise_round(scale)
+                }),
+                opacity: base.opacity * factor.clamp(0.0, 1.0) as f32,
+                blurred: base.blurred && factor >= 1.0,
+                main: base.main,
+                commit: base.commit,
+            };
+            self.push_tree(
+                renderer,
+                popup.wl_surface(),
+                location + offset,
+                &cut,
+                scale,
+                frame,
+            );
+        }
     }
 
     fn push_tree(

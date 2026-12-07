@@ -1,8 +1,12 @@
 {
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs.barrierkit = {
+    url = "github:HBlanqueto/barrierkit/08300dea41fdc187c49a428c1ed96d8d0122803e";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
 
   outputs =
-    { self, nixpkgs, ... }:
+    { self, nixpkgs, barrierkit, ... }:
     let
       forAllSystems = nixpkgs.lib.genAttrs [
         "aarch64-linux"
@@ -43,7 +47,10 @@
             postFixup = ''
               patchelf --add-rpath ${pkgs.vulkan-loader}/lib $out/bin/malaysia-wallpaper
             '';
+            SKIA_BINARIES_URL = "file://${barrierkit.packages.${system}.skia-binaries}/skia-binaries.tar.gz";
             buildInputs = with pkgs; [
+              fontconfig
+              freetype
               libxkbcommon
               libgbm
               libglvnd
@@ -487,6 +494,7 @@
               mold
               rustfmt
             ];
+            inherit (self.packages.${system}.default) SKIA_BINARIES_URL;
             RUSTFLAGS = "-C link-arg=-fuse-ld=mold";
             LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (
               with pkgs;
