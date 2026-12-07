@@ -834,6 +834,14 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   the toolbar place's rim from `ctdesign`, a 64 point glass, which is now
   small.
 
+- The menu bar's menus (2026-12-07), nested with Fushi on BarrierKit
+  `b51098d3`: File and View opened from the bar show Fushi's icons, the tag
+  row of coloured dots, check marks, submenu chevrons, disabled items and
+  shortcuts at the right, as in its window. Not checked: Option
+  alternates, which BarrierKit's menu does not swap yet, so they stay
+  hidden; headers, badges and the minimized mark on screen; another app's
+  menus; light.
+
 - Popup frames and the popover arrow (step 63, 2026-12-07), nested with
   Fushi: the Edit Tags popover has an arrow on its top edge pointing at
   the Tags button, with the material, the outline and the shadow following

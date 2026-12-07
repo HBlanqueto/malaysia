@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 
 use bk::extension::{DbusMenuLayout, LayoutItem, connection};
-use bk::menu::{CheckState, MenuItem, strip_mnemonic};
+use bk::menu::{CheckState, MenuIcon, MenuItem, strip_mnemonic};
+use bk::symbol::Symbol;
+use ctdesign::Rgba;
 use freya_core::prelude::*;
 use futures_channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use futures_util::{Stream, StreamExt};
@@ -196,6 +198,30 @@ fn menu_items(children: Vec<OwnedValue>) -> Vec<MenuItem> {
         .collect()
 }
 
+fn swatch(hex: &str) -> Option<Rgba> {
+    let [r, g, b, a] = u32::from_str_radix(hex.strip_prefix('#')?, 16)
+        .ok()?
+        .to_be_bytes();
+    Some(Rgba::rgba8(r, g, b, a as f32 / 255.0))
+}
+
+fn icon(properties: &HashMap<String, OwnedValue>) -> Option<MenuIcon> {
+    property::<String>(properties, "x-bk-symbol")
+        .and_then(|name| Symbol::from_name(&name))
+        .map(MenuIcon::System)
+        .or_else(|| property::<String>(properties, "x-bk-svg").map(MenuIcon::svg))
+        .or_else(|| {
+            property::<String>(properties, "x-bk-color")
+                .and_then(|hex| swatch(&hex))
+                .map(MenuIcon::Swatch)
+        })
+        .or_else(|| {
+            property::<Vec<u8>>(properties, "icon-data")
+                .or_else(|| property::<Vec<u8>>(properties, "x-bk-image"))
+                .map(|bytes| MenuIcon::Image(bytes.into()))
+        })
+}
+
 fn menu_item(
     id: i32,
     properties: &HashMap<String, OwnedValue>,
@@ -206,17 +232,155 @@ fn menu_item(
     }
     let enabled = property::<bool>(properties, "enabled").unwrap_or(true);
     let submenu = property::<String>(properties, "children-display").as_deref() == Some("submenu");
+    let icon = icon(properties);
+    match property::<String>(properties, "x-bk-kind").as_deref() {
+        Some("palette") => return MenuItem::palette(menu_items(children)),
+        Some("header") => {
+            let mut header = MenuItem::header(label(properties)).with_icon(icon);
+            if let Some(detail) = property::<String>(properties, "x-bk-detail") {
+                header = header.with_detail(detail);
+            }
+            return header;
+        }
+        _ => {}
+    }
     if submenu || !children.is_empty() {
-        return MenuItem::submenu(label(properties), menu_items(children)).with_enabled(enabled);
+        return MenuItem::submenu(label(properties), menu_items(children))
+            .with_enabled(enabled)
+            .with_icon(icon);
     }
     let state = property::<i32>(properties, "toggle-state");
     let check = match property::<String>(properties, "toggle-type").as_deref() {
         Some("checkmark") if state == Some(-1) => CheckState::Mixed,
         Some("checkmark") => CheckState::Checkbox(state == Some(1)),
         Some("radio") => CheckState::Radio(state == Some(1)),
+        _ if property::<bool>(properties, "x-bk-minimized") == Some(true) => CheckState::Minimized,
         _ => CheckState::None,
     };
-    MenuItem::action(id.to_string(), label(properties))
+    let mut action = MenuItem::action(id.to_string(), label(properties))
         .with_enabled(enabled)
         .with_check(check)
+        .with_icon(icon);
+    if let Some(badge) = property::<String>(properties, "x-bk-badge") {
+        action = action.with_badge(badge);
+    }
+    if let Some(keys) = property::<Vec<Vec<String>>>(properties, "shortcut")
+        .and_then(|shortcuts| shortcuts.into_iter().next())
+        .filter(|keys| !keys.is_empty())
+    {
+        action = action.with_shortcut(keys.join("+"));
+    }
+    action
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use zbus::zvariant::{StructureBuilder, Value};
+
+    fn owned<T: Into<Value<'static>>>(value: T) -> OwnedValue {
+        OwnedValue::try_from(value.into()).unwrap()
+    }
+
+    fn node(id: i32, properties: Vec<(&str, OwnedValue)>, children: Vec<OwnedValue>) -> OwnedValue {
+        let properties: HashMap<String, OwnedValue> = properties
+            .into_iter()
+            .map(|(name, value)| (name.to_owned(), value))
+            .collect();
+        let structure = StructureBuilder::new()
+            .add_field(id)
+            .add_field(properties)
+            .add_field(children)
+            .build()
+            .unwrap();
+        owned(Value::Structure(structure))
+    }
+
+    #[test]
+    fn the_bk_layout_maps_back_to_the_menu_items_that_made_it() {
+        let png = b"\x89PNG\r\n\x1a\nrest".to_vec();
+        let layout = vec![
+            node(
+                1,
+                vec![
+                    ("label", owned("Share")),
+                    ("enabled", owned(false)),
+                    ("x-bk-kind", owned("header")),
+                    ("x-bk-symbol", owned("Clock")),
+                    ("x-bk-detail", owned("2 items")),
+                ],
+                vec![],
+            ),
+            node(
+                2,
+                vec![
+                    ("label", owned("Home")),
+                    ("x-bk-symbol", owned("Clock")),
+                    ("x-bk-badge", owned("3")),
+                    (
+                        "shortcut",
+                        owned(vec![vec![
+                            "Control".to_owned(),
+                            "Shift".to_owned(),
+                            "H".to_owned(),
+                        ]]),
+                    ),
+                ],
+                vec![],
+            ),
+            node(
+                3,
+                vec![
+                    ("label", owned("Home Alone")),
+                    ("x-bk-alternate", owned(true)),
+                    ("visible", owned(false)),
+                ],
+                vec![],
+            ),
+            node(
+                4,
+                vec![("label", owned("Custom")), ("x-bk-svg", owned("<svg/>"))],
+                vec![],
+            ),
+            node(
+                5,
+                vec![("label", owned("Photo")), ("icon-data", owned(png.clone()))],
+                vec![],
+            ),
+            node(
+                6,
+                vec![("label", owned("Window")), ("x-bk-minimized", owned(true))],
+                vec![],
+            ),
+            node(
+                7,
+                vec![
+                    ("label", owned("")),
+                    ("children-display", owned("submenu")),
+                    ("x-bk-kind", owned("palette")),
+                ],
+                vec![node(
+                    8,
+                    vec![("label", owned("Red")), ("x-bk-color", owned("#ff3b30ff"))],
+                    vec![],
+                )],
+            ),
+        ];
+        let expected = vec![
+            MenuItem::header("Share")
+                .with_icon(MenuIcon::System(Symbol::Clock))
+                .with_detail("2 items"),
+            MenuItem::action("2", "Home")
+                .with_icon(MenuIcon::System(Symbol::Clock))
+                .with_badge("3")
+                .with_shortcut("Control+Shift+H"),
+            MenuItem::action("4", "Custom").with_icon(MenuIcon::svg("<svg/>")),
+            MenuItem::action("5", "Photo").with_icon(MenuIcon::Image(png.into())),
+            MenuItem::action("6", "Window").with_check(CheckState::Minimized),
+            MenuItem::palette(vec![
+                MenuItem::action("8", "Red").with_icon(MenuIcon::Swatch(Rgba::rgb8(255, 59, 48))),
+            ]),
+        ];
+        assert_eq!(menu_items(layout), expected);
+    }
 }
