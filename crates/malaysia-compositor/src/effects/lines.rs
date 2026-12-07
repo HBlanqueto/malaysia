@@ -22,11 +22,14 @@ pub fn compile(renderer: &mut GlesRenderer) -> Result<GlesPixelProgram, GlesErro
             UniformName::new("inner_line", UniformType::_4f),
             UniformName::new("curve", UniformType::_4f),
             UniformName::new("rise", UniformType::_1f),
+            UniformName::new("arrow", UniformType::_4f),
+            UniformName::new("arrow_slope", UniformType::_1f),
+            UniformName::new("arrow_edge", UniformType::_1f),
         ],
     )
 }
 
-pub type Lines = Shaded<6>;
+pub type Lines = Shaded<9>;
 
 impl Lines {
     pub fn new(
@@ -52,6 +55,9 @@ impl Lines {
                 Uniform::new("inner_line", inner_line.premultiplied()),
                 Uniform::new("curve", shape.curve.bezier),
                 Uniform::new("rise", shape.curve.rise),
+                Uniform::new("arrow", shape.arrow.uniform()),
+                Uniform::new("arrow_slope", shape.arrow.slope),
+                Uniform::new("arrow_edge", shape.arrow.edge),
             ],
         }
     }

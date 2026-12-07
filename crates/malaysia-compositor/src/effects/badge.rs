@@ -22,11 +22,14 @@ pub fn compile(renderer: &mut GlesRenderer) -> Result<GlesPixelProgram, GlesErro
             UniformName::new("cross_width", UniformType::_1f),
             UniformName::new("curve", UniformType::_4f),
             UniformName::new("rise", UniformType::_1f),
+            UniformName::new("arrow", UniformType::_4f),
+            UniformName::new("arrow_slope", UniformType::_1f),
+            UniformName::new("arrow_edge", UniformType::_1f),
         ],
     )
 }
 
-pub type Badge = Shaded<8>;
+pub type Badge = Shaded<11>;
 
 const FILL_RIGHT: usize = 7;
 
@@ -55,6 +58,9 @@ impl Badge {
                 Uniform::new("curve", shape.curve.bezier),
                 Uniform::new("rise", shape.curve.rise),
                 Uniform::new("fill_right", fill),
+                Uniform::new("arrow", shape.arrow.uniform()),
+                Uniform::new("arrow_slope", shape.arrow.slope),
+                Uniform::new("arrow_edge", shape.arrow.edge),
             ],
         }
     }

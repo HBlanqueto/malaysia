@@ -25,11 +25,14 @@ pub fn compile(renderer: &mut GlesRenderer) -> Result<GlesPixelProgram, GlesErro
             UniformName::new("spread", UniformType::_1f),
             UniformName::new("curve", UniformType::_4f),
             UniformName::new("rise", UniformType::_1f),
+            UniformName::new("arrow", UniformType::_4f),
+            UniformName::new("arrow_slope", UniformType::_1f),
+            UniformName::new("arrow_edge", UniformType::_1f),
         ],
     )
 }
 
-pub type Shadow = Shaded<9>;
+pub type Shadow = Shaded<12>;
 
 impl Shadow {
     pub fn new(
@@ -67,6 +70,9 @@ impl Shadow {
                 Uniform::new("spread", spread),
                 Uniform::new("curve", shape.curve.bezier),
                 Uniform::new("rise", shape.curve.rise),
+                Uniform::new("arrow", shape.arrow.uniform()),
+                Uniform::new("arrow_slope", shape.arrow.slope),
+                Uniform::new("arrow_edge", shape.arrow.edge),
             ],
         }
     }

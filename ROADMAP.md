@@ -122,6 +122,7 @@ scale of 5/3):
 | 60 | `org_kde_kwin_appmenu` and `limitless_focus_v1` at version 6 with its `menu` event, on BarrierKit `a3dfec22` | an app tells the compositor where its menus are, and the shell is told the menus of the window that has the keyboard | done |
 | 61 | `malaysia-shell menubar`, the global menu bar | a bar 30 points high across the top shows the system symbol, the focused app's menus with its name in bold, and the clock; its menus open with the menu material; with no window it shows Fushi's | done |
 | 62 | The menu bar in a full-screen Space, on BarrierKit `50654479` | in full screen the bar is gone; with the pointer at the top edge it slides down, and the app's title bar and window buttons come down with it | done |
+| 63 | `limitless_window_style_v1` at version 2: the compositor frames every popup and draws a popover's arrow | Fushi's Edit Tags popover points at its button with macOS's arrow, its outline and shadow run around it, and menus and tooltips keep an outline and a shadow drawn by the compositor | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -832,6 +833,16 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   one level of the token. Not checked: light, the inspector's new fills,
   the toolbar place's rim from `ctdesign`, a 64 point glass, which is now
   small.
+
+- Popup frames and the popover arrow (step 63, 2026-12-07), nested with
+  Fushi: the Edit Tags popover has an arrow on its top edge pointing at
+  the Tags button, with the material, the outline and the shadow following
+  it, and a context menu keeps its outline and shadow. Not checked: the
+  arrow on other edges or clamped near a corner, the appear spring from
+  the tip, light, tooltips, a sheet opened as a popup (it gets the menu's
+  shadow), the dark menu and popover rim, outline and shadow tokens, which
+  are not drawn yet; serving `window_style` 3 to 9 is not done, as it
+  would promise panels, cards, Dock plates and slider knobs.
 
 - The menu bar in full screen (step 62, 2026-12-07), nested with Fushi:
   in a full-screen Space the bar is not drawn; held at the top edge the

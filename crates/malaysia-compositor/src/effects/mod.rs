@@ -20,8 +20,10 @@ use smithay::backend::renderer::element::utils::{CropRenderElement, RescaleRende
 use smithay::backend::renderer::element::{Element as _, Id, Kind};
 use smithay::backend::renderer::gles::{GlesError, GlesPixelProgram, GlesRenderer, GlesTexProgram};
 use smithay::backend::renderer::utils::CommitCounter;
-use smithay::desktop::{LayerSurface, PopupManager, Window};
+use smithay::desktop::utils::bbox_from_surface_tree;
+use smithay::desktop::{LayerSurface, PopupKind, PopupManager, Window};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::utils::user_data::UserDataMap;
 use smithay::utils::{FrameExtents, Logical, Physical, Point, Rectangle, Size};
 use smithay::wayland::compositor::{
     SurfaceData, TraversalAction, with_states, with_surface_tree_downward,
@@ -37,7 +39,7 @@ pub use lines::Lines;
 pub use shadow::Shadow;
 
 use crate::protocols::effects::{self, MAX_RECTS};
-use crate::protocols::window_style::corner_radius;
+use crate::protocols::window_style::{self, corner_radius};
 use crate::state::Element;
 use crate::windows::popover::appearing;
 use crate::windows::sheet::sheet_parent;
@@ -86,11 +88,33 @@ pub struct Shape {
     bounds: Rectangle<i32, Physical>,
     radius: f32,
     curve: Curve,
+    arrow: Arrow,
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+pub struct Arrow {
+    pub tip: f32,
+    pub height: f32,
+    pub tip_radius: f32,
+    pub fillet: f32,
+    pub slope: f32,
+    pub edge: f32,
+}
+
+impl Arrow {
+    fn uniform(self) -> [f32; 4] {
+        [self.tip, self.height, self.tip_radius, self.fillet]
+    }
 }
 
 const SHEET_SHADOW: [ctdesign::BoxShadow; 2] = [
     ctdesign::GLASS_SHEET_LIGHT_SHADOW,
     ctdesign::GLASS_SHEET_DARK_SHADOW,
+];
+
+const POPOVER_SHADOW: [ctdesign::BoxShadow; 2] = [
+    ctdesign::GLASS_POPOVER_LIGHT_SHADOW,
+    ctdesign::GLASS_POPOVER_DARK_SHADOW,
 ];
 
 const ALERT_SHADOW: [ctdesign::BoxShadow; 2] = [
@@ -106,6 +130,7 @@ struct Look {
     shadow: ctdesign::BoxShadow,
     expansion: f64,
     style: CommitCounter,
+    arrow: Arrow,
 }
 
 struct Drawn {
@@ -130,11 +155,11 @@ struct Cut {
     blurred: bool,
     main: bool,
     commit: CommitCounter,
+    arrow: Option<(Rectangle<i32, Logical>, Arrow)>,
 }
 
-fn drawn(window: &Window, look: Look) -> RefMut<'_, Drawn> {
-    let mut drawn = window
-        .user_data()
+fn drawn(data: &UserDataMap, look: Look) -> RefMut<'_, Drawn> {
+    let mut drawn = data
         .get_or_insert(|| {
             RefCell::new(Drawn {
                 lines: Id::new(),
@@ -149,6 +174,12 @@ fn drawn(window: &Window, look: Look) -> RefMut<'_, Drawn> {
         drawn.commit.increment();
     }
     drawn
+}
+
+fn window_geometry(popup: &PopupKind) -> Rectangle<i32, Logical> {
+    Some(popup.geometry())
+        .filter(|geometry| !geometry.is_empty())
+        .unwrap_or_else(|| bbox_from_surface_tree(popup.wl_surface(), (0, 0)))
 }
 
 fn pixels(points: f64, scale: f64) -> i32 {
@@ -265,6 +296,7 @@ impl Effects {
             bounds,
             radius,
             curve,
+            arrow: Arrow::default(),
         }
     }
 
@@ -360,7 +392,7 @@ impl Effects {
             _ => self.shadow_scheme.inactive,
         };
         let drawn = drawn(
-            window,
+            window.user_data(),
             Look {
                 size: shape.bounds.size,
                 radius: shape.radius,
@@ -368,6 +400,7 @@ impl Effects {
                 shadow: window_shadow,
                 expansion,
                 style: self.style,
+                arrow: Arrow::default(),
             },
         );
         let blurred = main && expansion == 1.0;
@@ -379,6 +412,7 @@ impl Effects {
             blurred,
             main,
             commit: drawn.commit,
+            arrow: None,
         };
         self.push_popups(
             renderer,
@@ -433,6 +467,7 @@ impl Effects {
             blurred,
             main,
             commit: drawn.commit,
+            arrow: None,
         };
         self.push_tree(renderer, surface, location, &cut, scale, frame);
         if square {
@@ -467,6 +502,7 @@ impl Effects {
             blurred: true,
             main: true,
             commit: CommitCounter::default(),
+            arrow: None,
         };
         self.push_popups(
             renderer,
@@ -492,6 +528,11 @@ impl Effects {
                 .to_physical_precise_round(scale);
             let appearing = appearing(&popup, popup_offset);
             let factor = appearing.map_or(1.0, |(factor, _)| factor);
+            let geometry = window_geometry(&popup);
+            let arrow = match &popup {
+                PopupKind::Xdg(xdg) => window_style::arrow(xdg, scale * factor),
+                _ => None,
+            };
             let cut = Cut {
                 window: None,
                 expansion: factor,
@@ -502,7 +543,12 @@ impl Effects {
                 blurred: base.blurred && factor >= 1.0,
                 main: base.main,
                 commit: base.commit,
+                arrow: arrow.map(|arrow| (geometry, arrow)),
             };
+            let (lines, shadow) = self
+                .popup_frame(&popup, geometry, location + offset, &cut, scale)
+                .unzip();
+            frame.extend(lines.map(Element::Lines));
             self.push_tree(
                 renderer,
                 popup.wl_surface(),
@@ -511,7 +557,72 @@ impl Effects {
                 scale,
                 frame,
             );
+            frame.extend(shadow.map(Element::Shadow));
         }
+    }
+
+    fn popup_frame(
+        &self,
+        popup: &PopupKind,
+        geometry: Rectangle<i32, Logical>,
+        surface: Point<i32, Physical>,
+        cut: &Cut,
+        scale: f64,
+    ) -> Option<(Lines, Shadow)> {
+        let bounds = placed(
+            geometry,
+            surface,
+            cut.grown_from.unwrap_or(surface),
+            scale,
+            cut.expansion,
+        );
+        let arrow = cut.arrow.map(|(_, arrow)| arrow);
+        let box_shadow = match arrow {
+            Some(_) => POPOVER_SHADOW[usize::from(self.dark)],
+            None => self.shadow_scheme.inactive,
+        };
+        let shadow_scale = scale * cut.expansion;
+        let width = pixels(f64::from(ctdesign::FRAME_LINE_WIDTH), scale);
+        with_states(popup.wl_surface(), |states| {
+            let effect = effects::committed(states);
+            effect.kind?;
+            let shape = Shape {
+                arrow: arrow.unwrap_or_default(),
+                ..self.shape(bounds, effect.radius as f32 * shadow_scale as f32)
+            };
+            let drawn = drawn(
+                &states.data_map,
+                Look {
+                    size: bounds.size,
+                    radius: shape.radius,
+                    main: cut.main,
+                    shadow: box_shadow,
+                    expansion: cut.expansion,
+                    style: self.style,
+                    arrow: shape.arrow,
+                },
+            );
+            let lines = Lines::new(
+                drawn.lines.clone(),
+                drawn.commit,
+                shape,
+                width,
+                self.lines_scheme.outer_inactive,
+                self.lines_scheme.inner_inactive,
+                self.lines.clone(),
+            );
+            let mut shadow = Shadow::new(
+                drawn.shadow.clone(),
+                drawn.commit,
+                shape,
+                width,
+                shadow::scaled(box_shadow, shadow_scale),
+                ctdesign::WINDOW_SHADOW_SPREAD * shadow_scale as f32,
+                self.shadow.clone(),
+            );
+            shadow.opacity *= cut.opacity;
+            Some((lines, shadow))
+        })
     }
 
     fn push_tree(
@@ -675,7 +786,14 @@ impl Effects {
             };
             let shape = match cut.window {
                 Some(window) if radius == 0 => window,
-                _ => self.shape(area, radius as f32 * (scale * cut.expansion) as f32),
+                _ => Shape {
+                    arrow: cut
+                        .arrow
+                        .filter(|(geometry, _)| *geometry == rect)
+                        .map(|(_, arrow)| arrow)
+                        .unwrap_or_default(),
+                    ..self.shape(area, radius as f32 * (scale * cut.expansion) as f32)
+                },
             };
             let flat = material.flat(self.transparency_reduced);
             frame.extend(match (&self.backdrop, blurs && material.blur > 0.0) {

@@ -9,6 +9,7 @@ use smithay::utils::{Logical, Point, Rectangle};
 use smithay::wayland::compositor::with_states;
 
 use crate::protocols::effects::{self, Kind};
+use crate::protocols::window_style::arrow_tip;
 use crate::spring::Spring;
 use crate::state::State;
 
@@ -28,10 +29,12 @@ pub fn appearing(
         let spring = states.data_map.get::<Appearance>()?.0.borrow();
         spring.moving().then_some(spring.value)
     })?;
-    let anchor = xdg.with_committed_state(|state| {
-        state.map(|state| {
-            (state.positioner.get_anchor_point() - state.geometry.loc)
-                .constrain(Rectangle::from_size(state.geometry.size))
+    let anchor = arrow_tip(xdg).or_else(|| {
+        xdg.with_committed_state(|state| {
+            state.map(|state| {
+                (state.positioner.get_anchor_point() - state.geometry.loc)
+                    .constrain(Rectangle::from_size(state.geometry.size))
+            })
         })
     })?;
     Some((factor, offset + anchor))

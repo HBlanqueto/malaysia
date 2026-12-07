@@ -12,6 +12,8 @@ uniform float y_offset;
 uniform float spread;
 
 float coverage(vec2 edge, float corner_radius);
+float shape_distance(vec2 position, vec2 size, float corner_radius);
+bool arrowed();
 
 vec2 erf(vec2 x) {
     vec2 s = sign(x);
@@ -36,8 +38,17 @@ void main() {
     vec2 window = v_coords * size - origin;
     vec2 inside = min(window, bounds - window);
     float hidden = coverage(inside - width, radius - width);
+    if (arrowed()) {
+        hidden = clamp(shape_distance(window, bounds, radius) - width + 0.5, 0.0, 1.0);
+    }
     if (hidden >= 1.0) {
         gl_FragColor = vec4(0.0);
+        return;
+    }
+    if (arrowed()) {
+        float lowered = shape_distance(window - vec2(0.0, y_offset), bounds, radius);
+        float spread_shadow = 0.5 + 0.5 * erf(vec2((lowered + spread) * sqrt(0.5) / sigma)).x;
+        gl_FragColor = vec4(0.0, 0.0, 0.0, alpha * spread_shadow * (1.0 - hidden));
         return;
     }
     vec2 half_size = bounds * 0.5 + spread;

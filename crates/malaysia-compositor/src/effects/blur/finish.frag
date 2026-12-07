@@ -17,7 +17,7 @@ uniform vec2 frame_size;
 uniform float radius;
 uniform vec4 edge;
 
-float coverage(vec2 edge, float corner_radius);
+float shape_distance(vec2 position, vec2 size, float corner_radius);
 
 float through(float distance) {
     return edge.x * exp(-distance / edge.y) + edge.z * exp(-distance / edge.w);
@@ -33,5 +33,5 @@ void main() {
     float thinned = through(position.x) + through(position.y) + through(far_side.x) + through(far_side.y);
     float opacity = clamp(veil.a - thinned, 0.0, veil.a);
     color = max(min(veil.rgb * (opacity / veil.a) + color * (1.0 - opacity), cap), floor_level);
-    gl_FragColor = vec4(color, 1.0) * coverage(min(position, far_side), radius);
+    gl_FragColor = vec4(color, 1.0) * clamp(shape_distance(position, frame_size, radius) + 0.5, 0.0, 1.0);
 }

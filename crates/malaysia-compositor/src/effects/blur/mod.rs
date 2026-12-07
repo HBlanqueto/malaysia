@@ -60,6 +60,9 @@ pub fn compile(renderer: &mut GlesRenderer) -> Result<Option<Programs>, GlesErro
                 UniformName::new("curve", UniformType::_4f),
                 UniformName::new("rise", UniformType::_1f),
                 UniformName::new("edge", UniformType::_4f),
+                UniformName::new("arrow", UniformType::_4f),
+                UniformName::new("arrow_slope", UniformType::_1f),
+                UniformName::new("arrow_edge", UniformType::_1f),
             ],
         )?,
     }))
@@ -399,6 +402,9 @@ impl RenderElement<GlesRenderer> for Backdrop {
                 Uniform::new("curve", self.shape.curve.bezier),
                 Uniform::new("rise", self.shape.curve.rise),
                 Uniform::new("edge", edge),
+                Uniform::new("arrow", self.shape.arrow.uniform()),
+                Uniform::new("arrow_slope", self.shape.arrow.slope),
+                Uniform::new("arrow_edge", self.shape.arrow.edge),
             ],
         )
     }
