@@ -5,7 +5,7 @@ use smithay::backend::input::{
     GestureEndEvent, GestureSwipeUpdateEvent, InputBackend, InputEvent, InputTime, KeyState,
     KeyboardKeyEvent, MouseButton, PointerAxisEvent, PointerButtonEvent, PointerMotionEvent,
 };
-use smithay::desktop::{Window, WindowSurfaceType};
+use smithay::desktop::WindowSurfaceType;
 use smithay::input::SeatHandler;
 use smithay::input::dnd::DnDGrab;
 use smithay::input::keyboard::{FilterResult, Keysym, ModifiersState, keysyms};
@@ -20,6 +20,7 @@ use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Serial, Size};
 use smithay::wayland::shell::wlr_layer::KeyboardInteractivity;
 
 use crate::state::{Backend, State};
+use crate::windows::frame::Window;
 use crate::windows::sheet::{main_window, modal_child};
 use crate::windows::tiling::Tile;
 use crate::workspaces::desktops::{Direction, send_changed_state};
@@ -219,9 +220,22 @@ impl State {
                         Some(_) => {}
                         None => match self.desktops[self.current_desktop]
                             .element_under(pointer.current_location())
-                            .map(|(window, _)| window.clone())
-                        {
-                            Some(window) => self.focus_window(&window, serial),
+                            .map(|(window, origin)| {
+                                let point = pointer.current_location() - origin.to_f64();
+                                (window.clone(), window.part_at(point))
+                            }) {
+                            Some((window, Some(part)))
+                                if event.button() == Some(MouseButton::Left) =>
+                            {
+                                self.press_frame(
+                                    &window,
+                                    part,
+                                    event.button_code(),
+                                    event.time(),
+                                    serial,
+                                )
+                            }
+                            Some((window, _)) => self.focus_window(&window, serial),
                             None if self.is_desktop(self.current_desktop) => {
                                 self.clear_focus(serial)
                             }
@@ -243,6 +257,9 @@ impl State {
                 );
                 pointer.frame(self);
                 if event.button() == Some(MouseButton::Left) {
+                    if state == ButtonState::Released {
+                        self.release_lights();
+                    }
                     let picking =
                         expansion_open && state == ButtonState::Released && self.expansion.pressed;
                     self.expansion.pressed = expansion_open && state == ButtonState::Pressed;
@@ -384,6 +401,7 @@ impl State {
             },
         );
         pointer.frame(self);
+        self.track_frame(location);
         if self.expansion.open {
             self.hover_expansion(location);
         }
@@ -459,6 +477,7 @@ impl State {
         }
         self.desktops[self.current_desktop]
             .element_under(location)
+            .filter(|(window, origin)| window.part_at(location - origin.to_f64()).is_none())
             .and_then(|(window, window_location)| {
                 window
                     .surface_under(location - window_location.to_f64(), WindowSurfaceType::ALL)

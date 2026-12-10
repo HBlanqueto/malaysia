@@ -11,7 +11,7 @@ use smithay::backend::renderer::element::texture::TextureRenderElement;
 use smithay::backend::renderer::element::utils::{CropRenderElement, RescaleRenderElement};
 use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
 use smithay::desktop::utils::send_frames_surface_tree;
-use smithay::desktop::{LayerMap, PopupManager, Space, Window, layer_map_for_output};
+use smithay::desktop::{LayerMap, PopupManager, Space, layer_map_for_output};
 use smithay::input::keyboard::Keycode;
 use smithay::input::pointer::CursorImageStatus;
 use smithay::input::{Seat, SeatState};
@@ -26,6 +26,7 @@ use smithay::utils::{IsAlive, Logical, Physical, Point, Rectangle, Size};
 use smithay::wayland::compositor::{CompositorClientState, CompositorState, SurfaceData};
 use smithay::wayland::dmabuf::DmabufState;
 use smithay::wayland::selection::data_device::DataDeviceState;
+use smithay::wayland::shell::kde::decoration::KdeDecorationState;
 use smithay::wayland::shell::wlr_layer::WlrLayerShellState;
 use smithay::wayland::shell::xdg::XdgShellState;
 use smithay::wayland::shm::ShmState;
@@ -33,13 +34,15 @@ use smithay::wayland::shm::ShmState;
 use crate::backend::drm::Drm;
 use crate::backend::winit::Winit;
 use crate::effects::{
-    Backdrop, Badge, Clipped, Effects, Glass, Lines, Name, Placement, Shadow, Title, round_edges,
+    Backdrop, Badge, Clipped, Effects, Glass, Light, Lines, Name, Placement, Shadow, Title,
+    round_edges,
 };
 use crate::layers::{BarReveal, ShellShown, push_shell};
 use crate::protocols::focus::GlobalMenu;
 use crate::protocols::toplevels::Follower;
 use crate::wallpaper::tint::Sample;
 use crate::wallpaper::{send_wallpaper_frames, update_wallpaper_scanout, wallpapers};
+use crate::windows::frame::Window;
 use crate::windows::sheet::main_window;
 use crate::workspaces::desktops::{MAX_DESKTOPS, Slide, desktop_x, gap, gap_x, stride};
 use crate::workspaces::expansion::strip::{Hit, add_centre, close_centre, pill, split_shares};
@@ -55,6 +58,7 @@ render_elements! {
     Clipped=Clipped,
     Thumbnail=CropRenderElement<Clipped>,
     Lines=Lines,
+    Light=CropRenderElement<Light>,
     Shadow=Shadow,
     Solid=SolidColorRenderElement,
     Badge=Badge,
@@ -62,6 +66,7 @@ render_elements! {
     Backdrop=Backdrop,
     Glass=Glass,
     Text=CropRenderElement<TextureRenderElement<GlesTexture>>,
+    BarTitle=CropRenderElement<RescaleRenderElement<TextureRenderElement<GlesTexture>>>,
     Rescaled=RescaleRenderElement<WaylandSurfaceRenderElement<GlesRenderer>>,
 }
 
@@ -396,15 +401,18 @@ fn push_strip(
             let Some(clip) = shown.intersection(bar) else {
                 continue;
             };
-            let windows = desktop.elements().rev().filter_map(|window| {
-                let geometry = desktop.element_geometry(window)?;
-                Some((
-                    window.toplevel().unwrap().wl_surface(),
-                    Rectangle::new(geometry.loc - window.geometry().loc, geometry.size),
-                ))
-            });
+            for window in desktop.elements().rev() {
+                let Some(geometry) = desktop.element_geometry(window) else {
+                    continue;
+                };
+                let surface = window.toplevel().unwrap().wl_surface();
+                let geometry = Rectangle::new(geometry.loc - window.geometry().loc, geometry.size);
+                let placement = miniature(geometry, whole.loc, factor);
+                effects.push_thumbnail_bar(window, &placement, clip, scale, frame);
+                effects.push_thumbnail(renderer, surface, placement, clip, scale, frame);
+            }
             let wallpapers = wallpapers(row.layers).filter(|_| is_desktop(index));
-            for (surface, geometry) in windows.chain(wallpapers) {
+            for (surface, geometry) in wallpapers {
                 let placement = miniature(geometry, whole.loc, factor);
                 effects.push_thumbnail(renderer, surface, placement, clip, scale, frame);
             }
@@ -474,11 +482,12 @@ pub struct State {
     pub slide: Option<Slide>,
     pub swipe: Option<Swipe>,
     pub growth: Option<Growth>,
-    pub divider_press: Option<(InputTime, Point<f64, Logical>)>,
+    pub last_press: Option<(InputTime, Point<f64, Logical>)>,
     pub expansion: Expansion,
     pub popups: PopupManager,
     pub compositor_state: CompositorState,
     pub xdg_shell_state: XdgShellState,
+    pub kde_decoration_state: KdeDecorationState,
     pub layer_shell_state: WlrLayerShellState,
     pub shm_state: ShmState,
     pub dmabuf_state: DmabufState,

@@ -1,4 +1,5 @@
 mod badge;
+mod bar;
 mod blur;
 mod clip;
 mod corner;
@@ -21,7 +22,7 @@ use smithay::backend::renderer::element::{Element as _, Id, Kind};
 use smithay::backend::renderer::gles::{GlesError, GlesPixelProgram, GlesRenderer, GlesTexProgram};
 use smithay::backend::renderer::utils::CommitCounter;
 use smithay::desktop::utils::bbox_from_surface_tree;
-use smithay::desktop::{LayerSurface, PopupKind, PopupManager, Window};
+use smithay::desktop::{LayerSurface, PopupKind, PopupManager};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::user_data::UserDataMap;
 use smithay::utils::{FrameExtents, Logical, Physical, Point, Rectangle, Size};
@@ -30,6 +31,7 @@ use smithay::wayland::compositor::{
 };
 
 pub use badge::Badge;
+pub use bar::Light;
 pub use blur::Backdrop;
 pub use blur::glass::Glass;
 use clip::scaled_about;
@@ -41,8 +43,10 @@ pub use shadow::Shadow;
 use crate::protocols::effects::{self, MAX_RECTS};
 use crate::protocols::window_style::{self, corner_radius};
 use crate::state::Element;
+use crate::windows::frame::Window;
 use crate::windows::popover::appearing;
 use crate::windows::sheet::sheet_parent;
+use bar::Bar;
 use corner::Curve;
 use label::Labels;
 use lines::Lining;
@@ -67,6 +71,7 @@ pub struct Effects {
     lines: GlesPixelProgram,
     shadow: GlesPixelProgram,
     badge: GlesPixelProgram,
+    bar: Bar,
     blur: Option<blur::Programs>,
     backdrop: Option<blur::Programs>,
     glass: Option<GlesTexProgram>,
@@ -280,6 +285,7 @@ impl Effects {
             lines: lines::compile(renderer)?,
             shadow: shadow::compile(renderer)?,
             badge: badge::compile(renderer)?,
+            bar: Bar::new(renderer)?,
             backdrop: blur.clone(),
             glass: blur::glass::compile(renderer),
             blur,
@@ -298,13 +304,16 @@ impl Effects {
         })
     }
 
-    pub fn restyle(&mut self, dark: bool, ring: ctdesign::Rgba, transparency_reduced: bool) {
+    pub fn restyle(&mut self, appearance: &ctappearance::Resolved) {
+        let dark = appearance.scheme.is_dark();
+        let transparency_reduced = appearance.reduce_transparency;
         (self.lines_scheme, self.shadow_scheme) = if dark {
             (ctdesign::FRAME_LINES_DARK, ctdesign::WINDOW_SHADOW_DARK)
         } else {
             (ctdesign::FRAME_LINES_LIGHT, ctdesign::WINDOW_SHADOW_LIGHT)
         };
-        self.strip.ring_color = ring;
+        self.strip.ring_color = appearance.ring_accent;
+        self.bar.look = bar::Look::new(appearance);
         self.dark = dark;
         self.transparency_reduced = transparency_reduced;
         self.backdrop = self.blur.clone().filter(|_| !transparency_reduced);
@@ -444,7 +453,7 @@ impl Effects {
         self.push_popups(
             renderer,
             surface,
-            (location, window.geometry().loc),
+            (location, window.client_geometry().loc),
             &base,
             scale,
             frame,
@@ -494,6 +503,7 @@ impl Effects {
             commit: drawn.commit,
             arrow: None,
         };
+        self.push_bar(renderer, window, location, &cut, scale, frame);
         self.push_tree(renderer, surface, location, &cut, scale, frame);
         if square {
             return;

@@ -1,13 +1,14 @@
 use std::time::Duration;
 
 use smithay::backend::input::InputTime;
-use smithay::desktop::{PopupManager, Space, Window, layer_map_for_output};
+use smithay::desktop::{PopupManager, Space, layer_map_for_output};
 use smithay::output::Output;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State as ToplevelState;
 use smithay::utils::{IsAlive, Logical, Rectangle, SERIAL_COUNTER, Serial};
 
 use crate::spring::{Motion, Spring};
 use crate::state::State;
+use crate::windows::frame::Window;
 use crate::windows::window_grab::{Drag, WindowGrab};
 use crate::workspaces::full_screen::reindex_origins;
 

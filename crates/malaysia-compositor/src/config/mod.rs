@@ -33,14 +33,13 @@ pub fn watch_appearance(
 impl State {
     pub fn restyle(&mut self) {
         let config = ctappearance::load_appearance();
-        let dark = config.color_scheme.is_dark();
-        let ring = ctappearance::resolve(&config, ctappearance::load_dominant(), false).ring_accent;
+        let appearance = ctappearance::resolve(&config, ctappearance::load_dominant(), false);
         REDUCED_MOTION.store(config.reduced_motion, Ordering::Relaxed);
         let effects = match &mut self.backend {
             Backend::Drm(drm) => &mut drm.effects,
             Backend::Winit(winit) => &mut winit.effects,
         };
-        effects.restyle(dark, ring, config.transparency_reduced());
+        effects.restyle(&appearance);
         self.needs_redraw = true;
     }
 }

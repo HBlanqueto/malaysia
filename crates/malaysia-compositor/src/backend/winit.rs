@@ -6,6 +6,7 @@ use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::winit::{self, WinitEvent, WinitGraphicsBackend};
 use smithay::desktop::{Space, layer_map_for_output};
 use smithay::input::keyboard::KeyboardSource;
+use smithay::input::pointer::{CursorIcon, CursorImageStatus};
 use smithay::output::{Mode, Output, PhysicalProperties, Scale, Subpixel};
 use smithay::reexports::calloop::{LoopHandle, LoopSignal};
 use smithay::reexports::wayland_server::DisplayHandle;
@@ -123,6 +124,14 @@ impl Winit {
 
     pub fn renderer(&mut self) -> &mut GlesRenderer {
         self.backend.renderer()
+    }
+
+    pub fn show_cursor(&self, cursor: &CursorImageStatus) {
+        let icon = match cursor {
+            CursorImageStatus::Named(icon) => *icon,
+            _ => CursorIcon::Default,
+        };
+        self.backend.window().set_cursor(icon.into());
     }
 
     pub fn request_redraw(&self) {

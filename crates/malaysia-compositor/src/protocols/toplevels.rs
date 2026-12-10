@@ -1,5 +1,5 @@
 use smithay::backend::input::InputTime;
-use smithay::desktop::{Space, Window};
+use smithay::desktop::Space;
 use smithay::reexports::wayland_protocols_wlr::foreign_toplevel::v1::server::zwlr_foreign_toplevel_handle_v1::{
     self, ZwlrForeignToplevelHandleV1,
 };
@@ -14,6 +14,7 @@ use smithay::wayland::{Dispatch2, GlobalDispatch2};
 
 use crate::protocols::sibling;
 use crate::state::State;
+use crate::windows::frame::Window;
 use crate::windows::sheet::{main_window, sheet_parent};
 
 pub const VERSION: u32 = 1;

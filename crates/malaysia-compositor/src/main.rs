@@ -27,14 +27,17 @@ use smithay::input::{SeatState, keyboard::XkbConfig};
 use smithay::reexports::calloop::signals::{Signal, Signals};
 use smithay::reexports::calloop::{EventLoop, Interest, Mode, PostAction, generic::Generic};
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::WmCapabilities;
+use smithay::reexports::wayland_protocols_misc::server_decoration::server::org_kde_kwin_server_decoration_manager::Mode as KdeDefaultMode;
 use smithay::reexports::wayland_protocols_wlr::foreign_toplevel::v1::server::zwlr_foreign_toplevel_manager_v1::ZwlrForeignToplevelManagerV1;
 use smithay::reexports::wayland_server::Display;
 use smithay::wayland::compositor::CompositorState;
 use smithay::wayland::dmabuf::{DmabufFeedback, DmabufFeedbackBuilder, DmabufState};
 use smithay::wayland::fractional_scale::FractionalScaleManagerState;
 use smithay::wayland::selection::data_device::DataDeviceState;
+use smithay::wayland::shell::kde::decoration::KdeDecorationState;
 use smithay::wayland::shell::wlr_layer::WlrLayerShellState;
 use smithay::wayland::shell::xdg::XdgShellState;
+use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
 use smithay::wayland::shell::xdg::dialog::XdgDialogState;
 use smithay::wayland::shm::ShmState;
 use smithay::wayland::socket::ListeningSocketSource;
@@ -138,6 +141,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     FractionalScaleManagerState::new::<State>(&display_handle);
     ViewporterState::new::<State>(&display_handle);
     XdgDialogState::new::<State>(&display_handle);
+    XdgDecorationState::new::<State>(&display_handle);
     display_handle.create_global::<State, LimitlessWindowStyleV1, _>(
         protocols::window_style::VERSION,
         WindowStyle,
@@ -175,6 +179,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &display_handle,
             [WmCapabilities::Fullscreen],
         ),
+        kde_decoration_state: KdeDecorationState::new::<State>(
+            &display_handle,
+            KdeDefaultMode::Server,
+        ),
         layer_shell_state: WlrLayerShellState::new::<State>(&display_handle),
         shm_state: ShmState::new::<State>(&display_handle, []),
         dmabuf_state,
@@ -192,7 +200,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         slide: None,
         swipe: None,
         growth: None,
-        divider_press: None,
+        last_press: None,
         expansion: Expansion::default(),
         popups: PopupManager::default(),
         needs_redraw: true,

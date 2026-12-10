@@ -6,20 +6,21 @@ use cosmic_text::{
     Align, Attrs, Buffer, Color, Ellipsize, EllipsizeHeightLimit, Family, FontSystem, Metrics,
     Shaping, SwashCache, Weight, Wrap,
 };
-use ctdesign::{Font, Rgba};
+use ctappearance::traffic::button_rect;
+use ctdesign::{Font, Rgba, TITLEBAR};
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::renderer::element::texture::{TextureBuffer, TextureRenderElement};
-use smithay::backend::renderer::element::utils::CropRenderElement;
+use smithay::backend::renderer::element::utils::{CropRenderElement, RescaleRenderElement};
 use smithay::backend::renderer::element::{Id, Kind};
 use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
-use smithay::desktop::Window;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Physical, Point, Rectangle, Size, Transform};
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::{XdgToplevelSurfaceData, XdgToplevelSurfaceRoleAttributes};
 
-use super::{Badge, Effects, pixels};
+use super::{Badge, Cut, Effects, pixels};
 use crate::state::Element;
+use crate::windows::frame::Window;
 use crate::workspaces::desktops::MAX_DESKTOPS;
 
 const DESKTOP: &str = "Desktop";
@@ -41,9 +42,12 @@ pub struct Text {
 #[derive(Default)]
 struct Label {
     text: String,
-    made_for: Option<(i32, f64)>,
+    made_for: Option<(i32, f64, Rgba)>,
     drawn: Option<Text>,
 }
+
+#[derive(Default)]
+struct BarTitle(RefCell<Label>);
 
 struct Fonts {
     loading: Option<JoinHandle<FontSystem>>,
@@ -207,7 +211,7 @@ impl Fonts {
         limit: i32,
         scale: f64,
     ) -> Option<&'a Text> {
-        let wanted = Some((limit, scale));
+        let wanted = Some((limit, scale, color));
         if label.made_for != wanted {
             label.made_for = wanted;
             label.drawn = self.draw(renderer, &label.text, font, color, limit, scale);
@@ -220,19 +224,12 @@ impl Fonts {
         label: &'a mut Label,
         renderer: &mut GlesRenderer,
         surface: &WlSurface,
-        color: Rgba,
+        (font, color): (Font, Rgba),
         limit: i32,
         scale: f64,
     ) -> Option<&'a Text> {
         copy_text(label, surface, |data| data.title.as_deref())?;
-        self.refresh(
-            label,
-            renderer,
-            ctdesign::EXPANSION_TITLE_FONT,
-            color,
-            limit,
-            scale,
-        )
+        self.refresh(label, renderer, font, color, limit, scale)
     }
 }
 
@@ -305,16 +302,24 @@ impl Text {
         opacity: f32,
         scale: f64,
     ) -> Option<Element> {
+        CropRenderElement::from_element(self.placed(location, opacity), scale, clip)
+            .map(Element::Text)
+    }
+
+    fn placed(
+        &self,
+        location: Point<i32, Physical>,
+        opacity: f32,
+    ) -> TextureRenderElement<GlesTexture> {
         let source = Rectangle::from_size(Size::from((self.pixels.w, self.pixels.h)).to_f64());
-        let texture = TextureRenderElement::from_texture_buffer(
+        TextureRenderElement::from_texture_buffer(
             location.to_f64(),
             &self.texture,
             Some(opacity),
             Some(source),
             Some(self.size),
             Kind::Unspecified,
-        );
-        CropRenderElement::from_element(texture, scale, clip).map(Element::Text)
+        )
     }
 }
 
@@ -332,7 +337,10 @@ impl Effects {
                 &mut labels.title,
                 renderer,
                 surface,
-                ctdesign::EXPANSION_TITLE_COLOR,
+                (
+                    ctdesign::EXPANSION_TITLE_FONT,
+                    ctdesign::EXPANSION_TITLE_COLOR,
+                ),
                 limit,
                 scale,
             )
@@ -356,7 +364,10 @@ impl Effects {
             &mut caption,
             renderer,
             window.toplevel().unwrap().wl_surface(),
-            ctdesign::EXPANSION_CAPTION_COLOR,
+            (
+                ctdesign::EXPANSION_TITLE_FONT,
+                ctdesign::EXPANSION_CAPTION_COLOR,
+            ),
             bounds.size.w,
             scale,
         ) else {
@@ -368,6 +379,46 @@ impl Effects {
             bounds.loc.y + bounds.size.h + gap,
         ));
         frame.extend(text.element(location, Rectangle::new(location, text.pixels), 1.0, scale));
+    }
+
+    pub(super) fn push_bar_title(
+        &self,
+        renderer: &mut GlesRenderer,
+        window: &Window,
+        bar: Rectangle<i32, Physical>,
+        cut: &Cut,
+        scale: f64,
+        frame: &mut Vec<Element>,
+    ) {
+        let (x, _, diameter) = button_rect(TITLEBAR.buttons.order.len() - 1);
+        let left = x + diameter + f64::from(ctdesign::TITLEBAR_EXPANDED_TITLE_GAP);
+        let right = f64::from(window.geometry().size.w) - f64::from(ctdesign::TITLEBAR_PADDING_X);
+        let limit = ((right - left) * scale) as i32;
+        if limit <= 0 {
+            return;
+        }
+        let mut title = window
+            .user_data()
+            .get_or_insert(BarTitle::default)
+            .0
+            .borrow_mut();
+        let mut labels = self.labels.borrow_mut();
+        let Some(text) = labels.fonts.title(
+            &mut title,
+            renderer,
+            window.toplevel().unwrap().wl_surface(),
+            (TITLEBAR.font, self.bar.look.title(cut.main)),
+            limit,
+            scale,
+        ) else {
+            return;
+        };
+        let top = f64::from(TITLEBAR.thickness - TITLEBAR.font.line_height) / 2.0;
+        let location =
+            bar.loc + Point::<f64, Logical>::from((left, top)).to_physical_precise_round(scale);
+        let scaled =
+            RescaleRenderElement::from_element(text.placed(location, 1.0), bar.loc, cut.expansion);
+        frame.extend(CropRenderElement::from_element(scaled, scale, bar).map(Element::BarTitle));
     }
 
     pub fn push_no_windows(

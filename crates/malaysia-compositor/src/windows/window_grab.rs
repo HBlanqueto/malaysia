@@ -1,11 +1,10 @@
 use std::cell::Cell;
 
-use smithay::desktop::Window;
 use smithay::input::pointer::{
-    AxisFrame, ButtonEvent, GestureHoldBeginEvent, GestureHoldEndEvent, GesturePinchBeginEvent,
-    GesturePinchEndEvent, GesturePinchUpdateEvent, GestureSwipeBeginEvent, GestureSwipeEndEvent,
-    GestureSwipeUpdateEvent, GrabStartData, MotionEvent, PointerGrab, PointerInnerHandle,
-    RelativeMotionEvent,
+    AxisFrame, ButtonEvent, Focus, GestureHoldBeginEvent, GestureHoldEndEvent,
+    GesturePinchBeginEvent, GesturePinchEndEvent, GesturePinchUpdateEvent, GestureSwipeBeginEvent,
+    GestureSwipeEndEvent, GestureSwipeUpdateEvent, GrabStartData, MotionEvent, PointerGrab,
+    PointerInnerHandle, RelativeMotionEvent,
 };
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::{self, ResizeEdge};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
@@ -14,6 +13,7 @@ use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::{ToplevelSurface, XdgToplevelSurfaceData};
 
 use crate::state::State;
+use crate::windows::frame::Window;
 use crate::windows::tiling::size_limits;
 
 #[derive(Clone, Copy)]
@@ -46,7 +46,7 @@ pub enum Drag {
 
 impl Drag {
     pub fn resize(window: &Window, edges: ResizeEdge) -> Option<Self> {
-        let direction = Point::from(match edges {
+        let direction = match edges {
             ResizeEdge::Top => (0, -1),
             ResizeEdge::Bottom => (0, 1),
             ResizeEdge::Left => (-1, 0),
@@ -56,8 +56,12 @@ impl Drag {
             ResizeEdge::BottomLeft => (-1, 1),
             ResizeEdge::BottomRight => (1, 1),
             _ => return None,
-        });
-        let initial_size = window.geometry().size;
+        };
+        Some(Self::resize_toward(window, direction.into()))
+    }
+
+    pub fn resize_toward(window: &Window, direction: Point<i32, Logical>) -> Self {
+        let initial_size = window.client_geometry().size;
         window
             .user_data()
             .get_or_insert(|| Cell::new(None::<Resize>))
@@ -66,15 +70,29 @@ impl Drag {
                 size: initial_size,
                 last: None,
             }));
-        Some(Self::Resize {
+        Self::Resize {
             direction,
             initial_size,
             size: initial_size,
-        })
+        }
     }
 }
 
 impl State {
+    pub fn grab_window(&mut self, window: Window, drag: Drag, button: u32, serial: Serial) {
+        let pointer = self.seat.get_pointer().unwrap();
+        let grab = WindowGrab {
+            start_data: GrabStartData {
+                focus: None,
+                button,
+                location: pointer.current_location(),
+            },
+            window,
+            drag,
+        };
+        pointer.set_grab(self, grab, serial, Focus::Clear);
+    }
+
     pub fn anchor_resized(&mut self, window: &Window) {
         let Some(cell) = window.user_data().get::<Cell<Option<Resize>>>() else {
             return;
@@ -82,7 +100,7 @@ impl State {
         let Some(mut resize) = cell.get() else {
             return;
         };
-        let size = window.geometry().size;
+        let size = window.client_geometry().size;
         if size != resize.size {
             let shift = Point::from((
                 resize.direction.x.min(0) * (size.w - resize.size.w),

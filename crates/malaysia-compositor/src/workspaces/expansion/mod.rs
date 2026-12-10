@@ -5,7 +5,7 @@ use std::cell::Cell;
 use std::time::Duration;
 
 use smithay::backend::input::InputTime;
-use smithay::desktop::{Space, Window};
+use smithay::desktop::Space;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::wayland_server::Resource;
 use smithay::utils::{FrameExtents, IsAlive, Logical, Point, Rectangle, SERIAL_COUNTER, Size};
@@ -14,6 +14,7 @@ use smithay::wayland::shell::xdg::ToplevelSurface;
 use crate::effects::{app_id, with_text};
 use crate::spring::{Motion, Spring};
 use crate::state::State;
+use crate::windows::frame::Window;
 use crate::workspaces::desktops::{Direction, move_window, send_changed_state};
 use crate::workspaces::full_screen::{full_screen_window, is_full_screen, waiting};
 use layout::{arrange, grid, preview};

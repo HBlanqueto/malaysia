@@ -4,7 +4,7 @@ use smithay::backend::renderer::ImportDma;
 use smithay::backend::renderer::utils::on_commit_buffer_handler;
 use smithay::desktop::{
     PopupKeyboardGrab, PopupKind, PopupManager, PopupPointerGrab, PopupUngrabStrategy, Space,
-    Window, find_popup_root_surface, get_popup_toplevel_coords, layer_map_for_output,
+    find_popup_root_surface, get_popup_toplevel_coords, layer_map_for_output,
 };
 use smithay::input::dnd::{DnDGrab, DndGrabHandler, DndTarget, GrabType, Source};
 use smithay::input::pointer::{ClickGrab, CursorImageStatus, Focus, GrabStartData};
@@ -35,7 +35,8 @@ use smithay::wayland::shell::xdg::{
 };
 use smithay::wayland::shm::{ShmHandler, ShmState};
 
-use crate::state::{ClientState, DndIcon, State};
+use crate::state::{Backend, ClientState, DndIcon, State};
+use crate::windows::frame::Window;
 use crate::windows::window_grab::{Drag, WindowGrab};
 use crate::workspaces::full_screen::is_full_screen;
 
@@ -135,7 +136,7 @@ impl XdgShellHandler for State {
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
         let bounds = self.work_area().map(|area| area.size);
         surface.with_pending_state(|state| state.bounds = bounds);
-        let window = Window::new_wayland_window(surface);
+        let window = Window::new(surface);
         self.desktops[self.current_desktop].map_element(window.clone(), (0, 0), false);
         if !self.expansion.open {
             self.focus_window(&window, SERIAL_COUNTER.next_serial());
@@ -366,7 +367,7 @@ impl State {
             } else {
                 self.work_area()?
             };
-            return Some((bounds, window_geometry.loc));
+            return Some((bounds, window_geometry.loc + Point::from((0, window.bar()))));
         }
         let layer = self.shell_layer(&root)?;
         let output = self.output_geometry()?;
@@ -400,6 +401,9 @@ impl SeatHandler for State {
     }
 
     fn cursor_image(&mut self, _seat: &Seat<Self>, image: CursorImageStatus) {
+        if let Backend::Winit(winit) = &self.backend {
+            winit.show_cursor(&image);
+        }
         self.cursor_status = image;
         self.needs_redraw = true;
     }

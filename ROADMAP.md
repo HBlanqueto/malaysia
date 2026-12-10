@@ -124,6 +124,7 @@ scale of 5/3):
 | 62 | The menu bar in a full-screen Space, on BarrierKit `50654479` | in full screen the bar is gone; with the pointer at the top edge it slides down, and the app's title bar and window buttons come down with it | done |
 | 63 | `limitless_window_style_v1` at version 2: the compositor frames every popup and draws a popover's arrow | Fushi's Edit Tags popover points at its button with macOS's arrow, its outline and shadow run around it, and menus and tooltips keep an outline and a shadow drawn by the compositor | done |
 | 68 | `malaysia-shell dock` and `zwlr_foreign_toplevel_manager_v1`, private to the shell; a click on the wallpaper takes the focus from the windows | a Dock at the bottom opens apps, goes to their windows and opens the Trash; with nothing focused the bar is Fushi's, which the bar keeps running | done |
+| 69 | Server-side title bars: `xdg-decoration` and `org_kde_kwin_server_decoration`, with BarrierKit's tokens and traffic lights | foot, Qt, KDE and GTK 3 apps with no header bar get macOS's title bar and can be moved, filled, resized, closed and sent to full screen by it; apps with a bar of their own get none | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -535,10 +536,10 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   users, not documented by Apple and not measured.
 - A dragged window released mid-slide stays still until the strip rests; a
   second key press before that makes it jump into its Desktop.
-- Only the app starts a move or a resize, from its own title bar and edges:
-  there is none started by the compositor (a modifier and a drag, or an edge
-  drawn for an app without decorations), no touch or tablet drag, and no
-  snapping to the edges; tiling is by keyboard only.
+- The compositor starts a move or a resize only from the bar and the edges it
+  draws; there is none with a modifier and a drag, no touch or tablet drag,
+  and no snapping to the edges. Tiling is by keyboard, or a double click on
+  that bar.
 - The compositor tells clients it only does full screen, so an app that
   follows `wm_capabilities` hides its maximize and minimize buttons. A
   request to maximize is answered with a configure that changes nothing.
@@ -840,6 +841,19 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   row of coloured dots, check marks, submenu chevrons, disabled items and
   shortcuts at the right, as in its window. Not checked: headers, badges and the minimized mark on screen; another app's
   menus; light.
+
+- Server-side title bars (step 69, 2026-12-10), nested on llvmpipe in the box
+  of `vm.sh` at scale 1 on BarrierKit `626e1fa4`: foot, KCalc, qt6ct, Mousepad and Galculator get the
+  bar; GNOME Calculator, gtk4-demo, gtk3-demo and Fushi keep their own. Hover lights the buttons
+  of an unfocused window, and close acts on it without raising it. Dragging,
+  a double click and back, the four edges, the green button and
+  Ctrl+Alt+F back, KCalc's menu and Expansion work, in dark; the look was also
+  seen in light. An unfocused button is translucent, as measured on macOS over
+  nine colours. Known: minimize is greyed until there is minimizing; a window
+  that destroys its decoration object keeps the bar, because Smithay does not
+  say so; hover and cursor are only updated when the pointer moves. Not
+  checked: directly on a display, scale 2, Split View, modal sheets and
+  the corners.
 
 - The Dock and Fushi behind the bar (step 68, 2026-12-10), nested on
   llvmpipe in the box of `vm.sh` with Fushi `ee14598`: a click on the

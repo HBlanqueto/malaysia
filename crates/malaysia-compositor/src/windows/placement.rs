@@ -1,7 +1,7 @@
-use smithay::desktop::Window;
 use smithay::utils::{Logical, Point, Rectangle, Size};
 
 use crate::state::State;
+use crate::windows::frame::Window;
 use crate::workspaces::full_screen::is_full_screen;
 
 const STEP: i32 = ctdesign::WINDOW_CASCADE_STEP;

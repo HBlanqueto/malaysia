@@ -1,11 +1,11 @@
 use std::cell::Cell;
 
-use smithay::desktop::Window;
 use smithay::utils::{FrameExtents, Logical, Point, Rectangle, Serial, Size};
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::SurfaceCachedState;
 
 use crate::state::State;
+use crate::windows::frame::Window;
 use crate::windows::placement::location;
 use crate::windows::window_grab::acked;
 use crate::workspaces::full_screen::is_full_screen;
@@ -22,7 +22,7 @@ pub enum Tile {
     Bottom,
 }
 
-type SavedFrame = Cell<Option<Rectangle<i32, Logical>>>;
+type SavedFrame = Cell<Option<(Rectangle<i32, Logical>, Tile)>>;
 type PendingMove = Cell<Option<(Serial, Point<i32, Logical>)>>;
 
 fn tiled_frame(
@@ -82,12 +82,13 @@ impl State {
             return;
         };
         let target = tiled_frame(free, frame.size, tile);
-        if !fits(&window, target.size) {
+        if !fits(&window, window.client_size(target.size)) {
             return;
         }
         if tile != Tile::Center {
             let saved = window.user_data().get_or_insert(SavedFrame::default);
-            saved.set(saved.get().or(Some(frame)));
+            let untiled = saved.get().map_or(frame, |(untiled, _)| untiled);
+            saved.set(Some((untiled, tile)));
         }
         self.move_resize(&window, target);
     }
@@ -96,10 +97,26 @@ impl State {
         let Some((window, _)) = self.tiling_target() else {
             return;
         };
-        let Some(saved) = window.user_data().get::<SavedFrame>().and_then(Cell::take) else {
+        let Some((saved, _)) = window.user_data().get::<SavedFrame>().and_then(Cell::take) else {
             return;
         };
         self.move_resize(&window, saved);
+    }
+
+    pub fn toggle_fill(&mut self) {
+        let filled =
+            self.tiling_target()
+                .zip(self.work_area())
+                .is_some_and(|((window, frame), free)| {
+                    let saved = window.user_data().get::<SavedFrame>().and_then(Cell::get);
+                    saved.is_some_and(|(_, tile)| tile == Tile::Fill)
+                        && tiled_frame(free, frame.size, Tile::Fill).loc == frame.loc
+                });
+        if filled {
+            self.restore_tiled();
+        } else {
+            self.tile(Tile::Fill);
+        }
     }
 
     fn tiling_target(&self) -> Option<(Window, Rectangle<i32, Logical>)> {
@@ -118,7 +135,8 @@ impl State {
         let toplevel = window.toplevel().unwrap();
         let in_flight = pending.get().map(|(serial, _)| serial);
         if in_flight.is_some() || target.size != window.geometry().size {
-            toplevel.with_pending_state(|state| state.size = Some(target.size));
+            let size = window.client_size(target.size);
+            toplevel.with_pending_state(|state| state.size = Some(size));
             if let Some(serial) = toplevel.send_pending_configure().or(in_flight) {
                 pending.set(Some((serial, target.loc)));
                 return;

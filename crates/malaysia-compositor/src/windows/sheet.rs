@@ -1,9 +1,11 @@
-use smithay::desktop::{Space, Window};
+use smithay::desktop::Space;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::IsAlive;
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::XdgToplevelSurfaceData;
 use smithay::wayland::shell::xdg::dialog::ToplevelDialogHint;
+
+use crate::windows::frame::Window;
 
 pub fn sheet_parent(window: &Window) -> Option<WlSurface> {
     with_states(window.toplevel().unwrap().wl_surface(), |states| {

@@ -2,17 +2,17 @@ use std::cell::Cell;
 use std::time::Duration;
 
 use smithay::backend::input::InputTime;
-use smithay::desktop::{Space, Window};
-use smithay::input::pointer::{Focus, GrabStartData};
+use smithay::desktop::Space;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State as ToplevelState;
 use smithay::utils::{IsAlive, Logical, Point, Rectangle, SERIAL_COUNTER, Serial, Size};
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use crate::spring::Spring;
 use crate::state::State;
+use crate::windows::frame::Window;
 use crate::windows::placement::placed;
 use crate::windows::tiling::{fits, size_limits};
-use crate::windows::window_grab::{Drag, WindowGrab, send_if_all_acked};
+use crate::windows::window_grab::{Drag, send_if_all_acked};
 use crate::workspaces::desktops::{
     Direction, MAX_DESKTOPS, Slide, after_insertion, move_window, suspend,
 };
@@ -70,6 +70,7 @@ pub fn cover(
 struct FullScreen {
     entered: Cell<bool>,
     frame: Cell<Option<Rectangle<i32, Logical>>>,
+    client_size: Cell<Option<Size<i32, Logical>>>,
     side: Cell<Option<Direction>>,
     origin: Cell<usize>,
 }
@@ -111,14 +112,14 @@ fn waiting_partner<'a>(entry: &'a Space<Window>, window: &Window) -> Option<&'a 
         .find(|other| *other != window && waiting(other))
 }
 
-fn send_back(toplevel: &ToplevelSurface, saved: Option<Rectangle<i32, Logical>>) {
+fn send_back(toplevel: &ToplevelSurface, saved: Option<Size<i32, Logical>>) {
     toplevel.with_pending_state(|state| {
         state.states.unset(ToplevelState::Fullscreen);
         state.states.unset(ToplevelState::Resizing);
         for tiled in TILED {
             state.states.unset(tiled);
         }
-        state.size = saved.map(|frame| frame.size);
+        state.size = saved;
     });
     if toplevel.is_initial_configure_sent() {
         toplevel.send_configure();
@@ -186,7 +187,7 @@ pub fn divider(
     ))
 }
 
-fn double_click(
+pub fn double_click(
     last: Option<(InputTime, Point<f64, Logical>)>,
     time: InputTime,
     location: Point<f64, Logical>,
@@ -252,7 +253,7 @@ pub fn nth_desktop(
 
 fn abandon_split(window: &Window) {
     marker(window).side.set(None);
-    send_back(window.toplevel().unwrap(), marker(window).frame.get());
+    send_back(window.toplevel().unwrap(), marker(window).client_size.get());
 }
 
 fn tile(window: &Window, side: Direction, width: i32, height: i32) {
@@ -328,6 +329,9 @@ impl State {
             .find_map(|entry| entry.element_geometry(window))
             .filter(|_| placed(window));
         marker(window).frame.set(frame);
+        marker(window)
+            .client_size
+            .set(frame.map(|_| window.client_geometry().size));
     }
 
     fn cancel_splits(&self) -> bool {
@@ -423,7 +427,7 @@ impl State {
             return;
         };
         let left = left.clone();
-        if double_click(self.divider_press.take(), time, location) {
+        if double_click(self.last_press.take(), time, location) {
             self.resize_split(
                 &left,
                 (output.size.w - ctdesign::SPLIT_DIVIDER_WIDTH) / 2,
@@ -431,25 +435,17 @@ impl State {
             );
             return;
         }
-        self.divider_press = Some((time, location));
+        self.last_press = Some((time, location));
         let initial_width = left
             .toplevel()
             .unwrap()
             .with_pending_state(|state| state.size)
             .map_or(left.geometry().size.w, |size| size.w);
-        let grab = WindowGrab {
-            start_data: GrabStartData {
-                focus: None,
-                button,
-                location,
-            },
-            window: left,
-            drag: Drag::Divider {
-                initial_width,
-                width: initial_width,
-            },
+        let drag = Drag::Divider {
+            initial_width,
+            width: initial_width,
         };
-        pointer.set_grab(self, grab, serial, Focus::Clear);
+        self.grab_window(left, drag, button, serial);
     }
 
     pub fn resize_split(&self, left: &Window, wanted: i32, resizing: bool) {
@@ -506,7 +502,7 @@ impl State {
         }
         let saved = window
             .filter(|window| is_full_screen(window))
-            .and_then(|window| marker(window).frame.get());
+            .and_then(|window| marker(window).client_size.get());
         send_back(toplevel, saved);
     }
 

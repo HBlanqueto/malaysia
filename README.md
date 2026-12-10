@@ -128,6 +128,13 @@ above it; each next one opens 29 right and 29 down from the one in front,
 and a dialog opens over its parent. A new window is told the size of the
 display (`configure_bounds`), so GTK 4 and Qt 6 apps open within it.
 A window is resized by dragging its own edges and corners.
+An app that asks for a server-side title bar, through `xdg-decoration` or, as
+GTK 3 apps with no header bar, `org_kde_kwin_server_decoration`, gets macOS's:
+32 high, with its buttons, title and corner, drawn from `ctdesign` and
+`ctappearance`. Dragging it moves the window, a double click fills the display
+or restores the window, the green button enters full screen, and the edges
+around the window resize it. An app that draws its own bar (GTK 4, libadwaita,
+BarrierKit apps) gets none, nor does a sheet or a window in full screen.
 Ctrl+Super with F fills the display with the focused window, with C centres
 it, with an arrow puts it in that half, and with R returns it to the frame it
 had before it was tiled; Super stands in for macOS's fn.
