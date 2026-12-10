@@ -127,6 +127,7 @@ scale of 5/3):
 | 69 | Server-side title bars: `xdg-decoration` and `org_kde_kwin_server_decoration`, with BarrierKit's tokens and traffic lights | foot, Qt, KDE and GTK 3 apps with no header bar get macOS's title bar and can be moved, filled, resized, closed and sent to full screen by it; apps with a bar of their own get none | done |
 | 70 | The menu bar with apps of other toolkits: `com.canonical.AppMenu.Registrar`, a worker that a frozen app cannot stop, and the menus of a dialog's parent | Qt and KDE apps show their menus in the bar after their name in bold; a frozen app shows only its name and the next app's menus come at once; a dialog keeps its app's menus | done |
 | 71 | `malaysia-config`, the crate of the desktop's settings, and macOS's solid look without wallpaper tinting as the default | windows, title bars and apps start with macOS's neutral colours and red, yellow and green buttons; the Dock's apps and the key repeat are read from files | done |
+| 72 | Reduce Transparency on by default, with the menu bar and the Dock measured under it on BarrierKit | the menu bar is #202020 in dark and #dadada in light; the Dock is near black in dark and a white veil in light; sidebars are solid | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -843,6 +844,18 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   row of coloured dots, check marks, submenu chevrons, disabled items and
   shortcuts at the right, as in its window. Not checked: headers, badges and the minimized mark on screen; another app's
   menus; light.
+
+- Reduce Transparency by default (step 72, 2026-12-10). Measured on the
+  owner's macOS 27.2.1 with Reduce Transparency on and wallpaper tinting off,
+  over black, gray, white, red and blue grounds: the menu bar is #202020 in
+  dark and #dadada in light over all of them; the dark Dock is #0a, #05 and
+  #02 over black, gray and white and keeps some of a ground's colour (#4d0000
+  over red); the light Dock is a white veil, #757575, #b1b1b1 and #ededed over
+  black, gray and white, that is #dddddd at 53 %. In the box the menu bar has
+  those values, the dark Dock is #050505 and the light one #818184 over the
+  dark wallpaper, where macOS would give #818181. Known: the dark Dock takes
+  no colour from what is behind it; dark tint borrows dark's values, not
+  measured.
 
 - The settings crate and the default look (step 71, 2026-12-10). Measured on
   macOS 27.2.1 with Reduce Transparency off and, only in the probe, wallpaper

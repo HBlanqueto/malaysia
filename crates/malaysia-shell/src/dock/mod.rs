@@ -90,7 +90,7 @@ impl App for Dock {
             .height(Size::px(HEIGHT))
             .padding(Gaps::new_symmetric(0.0, END_PADDING))
             .corner_radius(continuous_corner(RADIUS))
-            .background(color(palette.bar))
+            .background(color(palette.dock))
             .direction(Direction::Horizontal)
             .cross_align(Alignment::Center)
             .children(tiles)

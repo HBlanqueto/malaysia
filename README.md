@@ -159,14 +159,17 @@ alone.
 The compositor reads its appearance from
 `~/.config/malaysia/appearance.domain`, BarrierKit's store
 (`MALAYSIA_CONFIG_DIR` moves the folder), and follows it live: a saved
-change applies at once. With no file the look is macOS's with wallpaper
-tinting off: light, neutral solid windows, blue accent and red, yellow and
-green buttons. Until the Settings app returns it is edited by hand:
+change applies at once. With no file the look is macOS's with Reduce
+Transparency on and wallpaper tinting off: light, neutral solid windows,
+sidebars and menu bar, blue accent and red, yellow and green buttons; the
+Dock is near black in dark and a white veil over the wallpaper in light, as
+macOS draws it. Until the Settings app returns it is edited by hand:
 
 ```toml
 color_scheme = "dark"    # light, dark or dark_tint
 accent = "purple"        # the ring of Expansion's window and Desktop
 reduced_motion = true    # every spring lands at once, swipes still follow
+reduce_transparency = false # sidebars, the menu bar and the Dock let the desktop show
 wallpaper_tinting = true # windows take some of the wallpaper's colour, in dark
 traffic_lights = "accent" # standard, accent or wallpaper
 ```
