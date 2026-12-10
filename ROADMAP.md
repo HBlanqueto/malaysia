@@ -129,6 +129,7 @@ scale of 5/3):
 | 71 | `malaysia-config`, the crate of the desktop's settings, and macOS's solid look without wallpaper tinting as the default | windows, title bars and apps start with macOS's neutral colours and red, yellow and green buttons; the Dock's apps and the key repeat are read from files | done |
 | 72 | Reduce Transparency on by default, with the menu bar and the Dock measured under it on BarrierKit | the menu bar is #202020 in dark and #dadada in light; the Dock is near black in dark and a white veil in light; sidebars are solid | done |
 | 73 | The Window menu of macOS on the menu bar, through `limitless_arrange_v1` on BarrierKit | Fill, Center, Move & Resize with its icons and Full Screen Tile join an app's Window menu, or make one; Zoom fills and returns | done |
+| 74 | The menu bar over a full screen Space is black with white text, as on macOS, in light and dark | the compositor sends `bar` to the shell's menu bar while the current Desktop is a full screen Space | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -845,6 +846,13 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   row of coloured dots, check marks, submenu chevrons, disabled items and
   shortcuts at the right, as in its window. Not checked: headers, badges and the minimized mark on screen; another app's
   menus; light.
+
+- The menu bar in full screen (step 74, 2026-12-10). Measured on the owner's
+  macOS 27.2.1, Reduce Transparency on, a Finder window in full screen with
+  the bar pulled down: the bar is #000000 with white text in light and in
+  dark, 30 high, and the window starts right under it with no line. In the
+  box, foot in full screen with the bar down reads #000000 in both schemes,
+  30 high. Not measured with Reduce Transparency off.
 
 - The Window menu (step 73, 2026-12-10). In the box: KCalc, which exports no
   Window menu, gets one before Help, with Minimize greyed (no minimizing

@@ -38,11 +38,14 @@ impl Dispatch<LimitlessFocusSurfaceV1, Shell> for Runtime {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if let Event::Menu { service, path } = event
-            && let Some(followed) = rt.extension_mut::<Followed>()
-        {
-            followed.menu.set(MenuAddress { service, path });
-            rt.ping.ping();
+        let Some(followed) = rt.extension_mut::<Followed>() else {
+            return;
+        };
+        match event {
+            Event::Menu { service, path } => followed.menu.set(MenuAddress { service, path }),
+            Event::Bar { revealed } => followed.over_full_screen.set(revealed == 1),
+            _ => return,
         }
+        rt.ping.ping();
     }
 }

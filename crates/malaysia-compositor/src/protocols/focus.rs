@@ -95,6 +95,14 @@ fn update_sent(sent: &mut (String, String), service: &str, path: &str) -> bool {
 }
 
 impl State {
+    pub fn send_shell_bar(&mut self) {
+        let over = u32::from(self.bar_reveal.over_full_screen);
+        self.global_menu.followers.retain(Resource::is_alive);
+        for follower in &self.global_menu.followers {
+            follower.bar(over);
+        }
+    }
+
     pub fn send_menu(&mut self) {
         let GlobalMenu {
             toplevel,
@@ -152,6 +160,7 @@ impl Dispatch2<LimitlessFocusManagerV1, State> for FocusManager {
             {
                 let sent = &state.global_menu.sent;
                 resource.menu(sent.0.clone(), sent.1.clone());
+                resource.bar(u32::from(state.bar_reveal.over_full_screen));
                 state.global_menu.followers.push(resource.clone());
             }
             if resource.version() >= limitless_focus_surface_v1::EVT_WALLPAPER_SINCE {

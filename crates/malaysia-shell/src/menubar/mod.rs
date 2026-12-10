@@ -10,7 +10,9 @@ use bk::platform::{RunError, Timers};
 use bk::style::text;
 use bk::symbol::{Image, Symbol};
 use bk::theme::{color, resolved};
-use ctdesign::{BODY, Font, HEADLINE, MENUBAR_HEIGHT, MENUBAR_ITEM_PADDING_X, MENUBAR_MENU_GAP};
+use ctdesign::{
+    BODY, Font, HEADLINE, MENUBAR_HEIGHT, MENUBAR_ITEM_PADDING_X, MENUBAR_MENU_GAP, Rgba,
+};
 use freya_core::integration::AppComponent;
 use freya_core::prelude::*;
 use torin::prelude::{Alignment, Area, Content, Direction, Gaps, Size};
@@ -70,6 +72,11 @@ impl App for Bar {
         let arrange = self.1.clone();
         let clock = use_clock();
         let palette = resolved().shell;
+        let (fill, ink) = if *self.0.over_full_screen.read() {
+            (palette.full_screen_bar, palette.full_screen_text)
+        } else {
+            (palette.bar, palette.text)
+        };
         let choose = Callback::new(move |id: String| {
             if let Ok(id) = id.parse() {
                 let _ = requests.unbounded_send(Request::Click(shown.address.clone(), id));
@@ -83,6 +90,7 @@ impl App for Bar {
                 heading: Heading::Text(menu.title, face),
                 items: menu.items,
                 on_choose: choose.clone(),
+                ink,
             }
             .into_element()
         });
@@ -93,7 +101,7 @@ impl App for Bar {
             .a11y_role(AccessibilityRole::MenuBar)
             .width(Size::fill())
             .height(Size::px(MENUBAR_HEIGHT as f32))
-            .background(color(palette.bar))
+            .background(color(fill))
             .direction(Direction::Horizontal)
             .content(Content::flex())
             .cross_align(Alignment::Center)
@@ -101,14 +109,11 @@ impl App for Bar {
                 heading: Heading::System,
                 items: system_items(),
                 on_choose: Callback::new(|_| {}),
+                ink,
             })
             .children(titles)
             .child(rect().width(Size::flex(1.0)))
-            .child(
-                rect()
-                    .padding(ITEM_PADDING)
-                    .child(text(time, BODY, palette.text)),
-            )
+            .child(rect().padding(ITEM_PADDING).child(text(time, BODY, ink)))
     }
 }
 
@@ -155,6 +160,7 @@ struct Title {
     heading: Heading,
     items: Vec<MenuItem>,
     on_choose: Callback<String, ()>,
+    ink: Rgba,
 }
 
 impl Component for Title {
@@ -162,7 +168,7 @@ impl Component for Title {
         let mut area = use_state(Area::default);
         let items = self.items.clone();
         let on_choose = self.on_choose.clone();
-        let ink = resolved().shell.text;
+        let ink = self.ink;
         let (heading, alt): (Element, &str) = match &self.heading {
             Heading::System => (
                 Image::system(SYSTEM_SYMBOL).font(BODY).color(ink).into(),

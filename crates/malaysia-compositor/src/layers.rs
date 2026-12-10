@@ -34,6 +34,7 @@ pub struct BarReveal {
     armed_at: Option<Duration>,
     slide: Spring,
     notified: Option<WlSurface>,
+    pub over_full_screen: bool,
 }
 
 pub fn bar_alpha(expansion: &Expansion) -> f32 {
@@ -244,6 +245,10 @@ impl State {
         let current = self.full_screen_surface();
         if current.is_none() {
             self.bar_reveal.armed_at = None;
+        }
+        if current.is_some() != self.bar_reveal.over_full_screen {
+            self.bar_reveal.over_full_screen = current.is_some();
+            self.send_shell_bar();
         }
         if (self.bar_reveal.shown || self.bar_reveal.notified.is_some())
             && current != self.bar_reveal.notified

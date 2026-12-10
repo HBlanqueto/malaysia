@@ -26,6 +26,7 @@ pub struct Shell;
 pub struct Followed {
     pub menu: State<MenuAddress>,
     pub toplevels: State<Vec<Toplevel>>,
+    pub over_full_screen: State<bool>,
 }
 
 pub struct Strip {
@@ -83,6 +84,7 @@ pub fn run(
     let followed = Followed {
         menu: State::create_global(MenuAddress::default()),
         toplevels: State::create_global(Vec::new()),
+        over_full_screen: State::create_global(false),
     };
     rt.extension = Some(Extension {
         state: Box::new(followed),

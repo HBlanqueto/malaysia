@@ -24,7 +24,8 @@ Finder on macOS; the bar starts Fushi through D-Bus and starts it again if it en
 Trash, with a dot under each open app; a click opens the app or goes to its last used window, on any Desktop. It
 has no blur, magnification or auto-hide yet, and hides in full screen. The shell learns the windows through
 `zwlr_foreign_toplevel_manager_v1`, which lists them to no other program. In a full-screen Space the bar hides and comes down
-when the pointer rests at the top edge, with the app's title bar. The compositor
+when the pointer rests at the top edge, with the app's title bar, black with white text in light and dark, as macOS
+draws it there. The compositor
 draws the outline and the shadow of an app's popups, with Finder's dark menu and popover rim and a dark menu's outline all around, and a popover's arrow. A BarrierKit app that
 asks for it through `limitless_effects_v1` gets a material or a glass behind
 that part of its window, of its bars or of a popup: what is under it blurred

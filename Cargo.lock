@@ -469,7 +469,7 @@ checksum = "e445576659fd04a57b44cbd00aa37aaa815ebefa0aa3cb677a6b5e63d883074f"
 [[package]]
 name = "bk"
 version = "0.1.0"
-source = "git+https://github.com/HBlanqueto/barrierkit?rev=08003a8679daf0a244e5c3b30b5b2af37c0d16db#08003a8679daf0a244e5c3b30b5b2af37c0d16db"
+source = "git+https://github.com/HBlanqueto/barrierkit?rev=b0a84c2106517a165c049b7df1156bb53f0f8122#b0a84c2106517a165c049b7df1156bb53f0f8122"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -859,7 +859,7 @@ dependencies = [
 [[package]]
 name = "ctappearance"
 version = "0.1.0"
-source = "git+https://github.com/HBlanqueto/barrierkit?rev=08003a8679daf0a244e5c3b30b5b2af37c0d16db#08003a8679daf0a244e5c3b30b5b2af37c0d16db"
+source = "git+https://github.com/HBlanqueto/barrierkit?rev=b0a84c2106517a165c049b7df1156bb53f0f8122#b0a84c2106517a165c049b7df1156bb53f0f8122"
 dependencies = [
  "ctdesign",
  "libc",
@@ -872,7 +872,7 @@ dependencies = [
 [[package]]
 name = "ctdesign"
 version = "0.1.0"
-source = "git+https://github.com/HBlanqueto/barrierkit?rev=08003a8679daf0a244e5c3b30b5b2af37c0d16db#08003a8679daf0a244e5c3b30b5b2af37c0d16db"
+source = "git+https://github.com/HBlanqueto/barrierkit?rev=b0a84c2106517a165c049b7df1156bb53f0f8122#b0a84c2106517a165c049b7df1156bb53f0f8122"
 dependencies = [
  "serde",
  "serde_json",
@@ -2041,7 +2041,7 @@ dependencies = [
 [[package]]
 name = "limitless"
 version = "0.1.0"
-source = "git+https://github.com/HBlanqueto/barrierkit?rev=08003a8679daf0a244e5c3b30b5b2af37c0d16db#08003a8679daf0a244e5c3b30b5b2af37c0d16db"
+source = "git+https://github.com/HBlanqueto/barrierkit?rev=b0a84c2106517a165c049b7df1156bb53f0f8122#b0a84c2106517a165c049b7df1156bb53f0f8122"
 dependencies = [
  "bitflags",
  "wayland-backend",
