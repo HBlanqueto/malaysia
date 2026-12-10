@@ -130,6 +130,7 @@ scale of 5/3):
 | 72 | Reduce Transparency on by default, with the menu bar and the Dock measured under it on BarrierKit | the menu bar is #202020 in dark and #dadada in light; the Dock is near black in dark and a white veil in light; sidebars are solid | done |
 | 73 | The Window menu of macOS on the menu bar, through `limitless_arrange_v1` on BarrierKit | Fill, Center, Move & Resize with its icons and Full Screen Tile join an app's Window menu, or make one; Zoom fills and returns | done |
 | 74 | The menu bar over a full screen Space is black with white text, as on macOS, in light and dark | the compositor sends `bar` to the shell's menu bar while the current Desktop is a full screen Space | done |
+| 75 | A full screen window with a server-side bar shows it under the menu bar when the bar comes down, and moves down with both | foot in full screen; the green button leaves full screen | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -846,6 +847,18 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   row of coloured dots, check marks, submenu chevrons, disabled items and
   shortcuts at the right, as in its window. Not checked: headers, badges and the minimized mark on screen; another app's
   menus; light.
+
+- The title bar in full screen (step 75, 2026-12-10). On the owner's macOS
+  27.2.1, TextEdit in full screen: when the menu bar comes down (rows 0-29,
+  black), the window's title bar comes under it with the lights and the
+  title at the left, white in light and #1e1e1e in dark like its windowed
+  bar, and the content moves down instead of being covered. In the box, foot
+  in full screen shows its bar (#262626 dark, #ffffff light) under the black
+  menu bar, the terminal moves down with them and back up when they hide,
+  and the green button leaves full screen. Known: the box's VNC drops plain
+  pointer moves until the next click, so hovering the lights was checked
+  with clicks; an app that draws its own bar without set_overlay is not
+  moved down yet.
 
 - The menu bar in full screen (step 74, 2026-12-10). Measured on the owner's
   macOS 27.2.1, Reduce Transparency on, a Finder window in full screen with

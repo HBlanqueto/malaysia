@@ -20,8 +20,9 @@ use crate::effects::Effects;
 use crate::protocols::{focus, sibling};
 use crate::spring::Spring;
 use crate::state::{Element, State};
+use crate::windows::frame::Window;
 use crate::workspaces::expansion::Expansion;
-use crate::workspaces::full_screen::full_screen_window;
+use crate::workspaces::full_screen::{full_screen_window, split_windows};
 
 struct Shell;
 
@@ -195,6 +196,40 @@ impl State {
         }
     }
 
+    fn drop_title_bars(&mut self) {
+        let Some(output) = self.output_geometry() else {
+            return;
+        };
+        let desktop = &self.desktops[self.current_desktop];
+        let windows: [Option<Window>; 2] = match split_windows(desktop) {
+            Some((left, right)) => [Some(left.clone()), Some(right.clone())],
+            None => [full_screen_window(desktop).cloned(), None],
+        };
+        let progress = self.bar_reveal.slide.value.clamp(0.0, 1.0);
+        let revealed = self.bar_reveal.shown || progress > 0.0;
+        let bottom = bar_bottom(&layer_map_for_output(&self.output));
+        for window in windows.into_iter().flatten() {
+            window.reveal_bar(true);
+            let bar = window.bar();
+            window.reveal_bar(revealed && bar > 0);
+            if bar == 0 {
+                continue;
+            }
+            let shown = if revealed {
+                (progress * f64::from(bottom + bar)).round() as i32 - bar
+            } else {
+                0
+            };
+            let desktop = &mut self.desktops[self.current_desktop];
+            if let Some(location) = desktop.element_location(&window)
+                && location.y != output.loc.y + shown
+            {
+                desktop.relocate_element(&window, (location.x, output.loc.y + shown));
+                self.needs_redraw = true;
+            }
+        }
+    }
+
     fn arm_bar(&mut self) {
         let now = self.start_time.elapsed();
         self.bar_reveal.armed_at = Some(now);
@@ -263,6 +298,7 @@ impl State {
             .slide
             .advance(OMEGA, DAMPING, target, now, stride)
             == Some(true);
+        self.drop_title_bars();
     }
 
     pub fn shell_layer(&self, surface: &WlSurface) -> Option<LayerSurface> {

@@ -24,6 +24,9 @@ pub struct Window(desktop::Window);
 #[derive(Clone, Copy, Default)]
 pub struct KdeServerSide(pub bool);
 
+#[derive(Default)]
+struct BarRevealed(Cell<bool>);
+
 impl Cacheable for KdeServerSide {
     fn commit(&mut self, _dh: &DisplayHandle) -> Self {
         *self
@@ -81,13 +84,23 @@ impl Window {
         Window(desktop::Window::new_wayland_window(toplevel))
     }
 
+    pub fn reveal_bar(&self, revealed: bool) {
+        let flag = self.user_data().get_or_insert(BarRevealed::default);
+        flag.0.set(revealed);
+    }
+
     pub fn bar(&self) -> i32 {
         let toplevel = self.toplevel().unwrap();
+        let revealed = self
+            .user_data()
+            .get::<BarRevealed>()
+            .is_some_and(|flag| flag.0.get());
         let decoration = toplevel.with_committed_state(|state| {
             state
                 .filter(|state| {
-                    !state.states.contains(ToplevelState::Fullscreen)
-                        && !state.states.contains(ToplevelState::TiledLeft)
+                    revealed
+                        || !state.states.contains(ToplevelState::Fullscreen)
+                            && !state.states.contains(ToplevelState::TiledLeft)
                 })
                 .map(|state| state.decoration_mode)
         });

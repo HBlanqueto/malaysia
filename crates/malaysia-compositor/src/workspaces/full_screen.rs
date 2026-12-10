@@ -754,6 +754,7 @@ impl State {
     }
 
     fn leave_full_screen(&mut self, window: &Window, own: usize) {
+        window.reveal_bar(false);
         let partner = self.desktops[own]
             .elements()
             .find(|other| *other != window && is_full_screen(other))

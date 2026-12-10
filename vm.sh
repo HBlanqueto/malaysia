@@ -25,6 +25,10 @@ up() {
 		nixpkgs#foot nixpkgs#wayland-utils nixpkgs#mesa-demos nixpkgs#inter nixpkgs#dejavu_fonts
 	in_box sh -c "command -v weston-simple-shm >/dev/null" || in_box nix profile add --impure --expr \
 		'with import (builtins.getFlake "nixpkgs") {}; weston.overrideAttrs (old: { mesonFlags = lib.remove "-Dsimple-clients=" old.mesonFlags ++ ["-Dsimple-clients=shm"]; })'
+	in_box sh -c "command -v xdg-user-dirs-update >/dev/null" || in_box nix profile install \
+		nixpkgs#xdg-desktop-portal nixpkgs#xdg-desktop-portal-gtk nixpkgs#xdg-user-dirs nixpkgs#adwaita-icon-theme-legacy
+	in_box sh -c "mkdir -p /root/.config/xdg-desktop-portal && printf '[preferred]\ndefault=gtk\n' >/root/.config/xdg-desktop-portal/portals.conf && xdg-user-dirs-update"
+	in_box sh -c "mkdir -p /root/.local/share/icons/Box /root/.config/gtk-3.0 /root/.config/gtk-4.0 && printf '[Icon Theme]\nName=Box\nInherits=Adwaita,AdwaitaLegacy,hicolor\nDirectories=\n' >/root/.local/share/icons/Box/index.theme && for gtk in 3.0 4.0; do printf '[Settings]\ngtk-icon-theme-name=Box\n' >/root/.config/gtk-\$gtk/settings.ini; done"
 	in_box sh -c "mkdir -p /etc/dbus-1 && grep -v /etc/dbus-1/session.conf $PROFILE/share/dbus-1/session.conf >/etc/dbus-1/session.conf"
 	in_box sh -c "mkdir -p /etc/fonts && echo '<fontconfig><dir>$PROFILE/share/fonts</dir><cachedir>/tmp/fontconfig</cachedir></fontconfig>' >/etc/fonts/fonts.conf"
 	in_box pgrep -x sway >/dev/null || podman exec -d -e DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/0/bus \

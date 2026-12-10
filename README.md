@@ -25,7 +25,8 @@ Trash, with a dot under each open app; a click opens the app or goes to its last
 has no blur, magnification or auto-hide yet, and hides in full screen. The shell learns the windows through
 `zwlr_foreign_toplevel_manager_v1`, which lists them to no other program. In a full-screen Space the bar hides and comes down
 when the pointer rests at the top edge, with the app's title bar, black with white text in light and dark, as macOS
-draws it there. The compositor
+draws it there. A window whose bar the compositor draws gets that bar back under it, and the window moves down with
+both, as a macOS window does; its green button leaves full screen. The compositor
 draws the outline and the shadow of an app's popups, with Finder's dark menu and popover rim and a dark menu's outline all around, and a popover's arrow. A BarrierKit app that
 asks for it through `limitless_effects_v1` gets a material or a glass behind
 that part of its window, of its bars or of a popup: what is under it blurred
@@ -332,6 +333,11 @@ The box is created with 1 GB of shared memory, because a headless compositor
 keeps the `wl_shm` buffers of its output there and the default 64 MB fills up
 with a few of them. A box made before that keeps 64 MB until it is created
 again.
+
+`vm.sh up` also gives the box the XDG user folders (`xdg-user-dirs-update`)
+and the desktop portals, through `xdg-desktop-portal-gtk`, since malaysia has
+no portal backend yet. Its icon theme inherits Adwaita, then AdwaitaLegacy,
+whose full colour icons apps such as KCalc still name, then hicolor.
 
 ## License
 

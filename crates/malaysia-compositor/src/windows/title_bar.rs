@@ -18,7 +18,7 @@ use smithay::wayland::shell::xdg::decoration::XdgDecorationHandler;
 use crate::state::State;
 use crate::windows::frame::{BAR, KdeServerSide, Part, Window};
 use crate::windows::window_grab::Drag;
-use crate::workspaces::full_screen::double_click;
+use crate::workspaces::full_screen::{double_click, is_full_screen};
 
 fn resize_icon(direction: Point<i32, Logical>) -> CursorIcon {
     match (direction.x, direction.y) {
@@ -144,6 +144,9 @@ impl State {
         let toplevel = window.toplevel().unwrap();
         match kind {
             ButtonKind::Close => toplevel.send_close(),
+            ButtonKind::Maximize if is_full_screen(&window) => {
+                self.request_leave_full_screen(toplevel)
+            }
             ButtonKind::Maximize => self.request_full_screen(toplevel),
             ButtonKind::Minimize => {}
         }
