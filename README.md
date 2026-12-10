@@ -140,7 +140,14 @@ around the window resize it. An app that draws its own bar (GTK 4, libadwaita,
 BarrierKit apps) gets none, nor does a sheet or a window in full screen.
 Ctrl+Super with F fills the display with the focused window, with C centres
 it, with an arrow puts it in that half, and with R returns it to the frame it
-had before it was tiled; Super stands in for macOS's fn.
+had before it was tiled; Super stands in for macOS's fn. Ctrl+Shift+Super
+with an arrow puts the window in that half and the one below it in the
+other. The menu bar's Window menu does the same as macOS's: Fill, Center,
+Move & Resize (halves, quarters, two windows side by side or stacked, four
+in quarters, and back to the previous size) and Full Screen Tile, joined to
+the app's own Window menu after Minimize and Zoom, or in a Window menu of
+their own when the app has none. An app's Zoom fills the display and
+returns.
 A window that asks for full screen (`foot --fullscreen`, or the app's own
 key, or Ctrl+Alt+F for the window in front) fills the display on a Space of
 its own, right after its Desktop in the

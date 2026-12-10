@@ -1,13 +1,13 @@
 use std::cell::Cell;
 
-use smithay::utils::{FrameExtents, Logical, Point, Rectangle, Serial, Size};
+use smithay::utils::{FrameExtents, IsAlive, Logical, Point, Rectangle, Serial, Size};
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::SurfaceCachedState;
 
 use crate::state::State;
 use crate::windows::frame::Window;
 use crate::windows::placement::location;
-use crate::windows::window_grab::acked;
+use crate::windows::window_grab::{WindowGrab, acked};
 use crate::workspaces::full_screen::is_full_screen;
 
 const MARGIN: i32 = ctdesign::WINDOW_TILE_MARGIN;
@@ -20,7 +20,22 @@ pub enum Tile {
     Right,
     Top,
     Bottom,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
 }
+
+pub const LEFT_RIGHT: &[Tile] = &[Tile::Left, Tile::Right];
+pub const RIGHT_LEFT: &[Tile] = &[Tile::Right, Tile::Left];
+pub const TOP_BOTTOM: &[Tile] = &[Tile::Top, Tile::Bottom];
+pub const BOTTOM_TOP: &[Tile] = &[Tile::Bottom, Tile::Top];
+pub const QUARTERS: &[Tile] = &[
+    Tile::TopLeft,
+    Tile::TopRight,
+    Tile::BottomLeft,
+    Tile::BottomRight,
+];
 
 type SavedFrame = Cell<Option<(Rectangle<i32, Logical>, Tile)>>;
 type PendingMove = Cell<Option<(Serial, Point<i32, Logical>)>>;
@@ -35,6 +50,20 @@ fn tiled_frame(
     let first = (area.size - margin) / 2;
     let second = area.size - first - margin;
     let second_loc = area.loc + first.to_point() + margin.to_point();
+    let quarter = |right: bool, bottom: bool| {
+        Rectangle::new(
+            (
+                if right { second_loc.x } else { area.loc.x },
+                if bottom { second_loc.y } else { area.loc.y },
+            )
+                .into(),
+            (
+                if right { second.w } else { first.w },
+                if bottom { second.h } else { first.h },
+            )
+                .into(),
+        )
+    };
     match tile {
         Tile::Fill => area,
         Tile::Center => Rectangle::new(location(free, size, Some(free), None), size),
@@ -48,6 +77,10 @@ fn tiled_frame(
             (area.loc.x, second_loc.y).into(),
             (area.size.w, second.h).into(),
         ),
+        Tile::TopLeft => quarter(false, false),
+        Tile::TopRight => quarter(true, false),
+        Tile::BottomLeft => quarter(false, true),
+        Tile::BottomRight => quarter(true, true),
     }
 }
 
@@ -75,14 +108,48 @@ pub fn fits(window: &Window, size: Size<i32, Logical>) -> bool {
 
 impl State {
     pub fn tile(&mut self, tile: Tile) {
-        let Some((window, frame)) = self.tiling_target() else {
+        if let Some((window, frame)) = self.tiling_target() {
+            self.tile_window(&window, frame, tile);
+        }
+    }
+
+    fn dragging_window(&self) -> bool {
+        let pointer = self.seat.get_pointer().unwrap();
+        pointer.with_grab(|_, grab| grab.is::<WindowGrab>()) == Some(true)
+    }
+
+    pub fn tile_together(&mut self, tiles: &[Tile]) {
+        if self.dragging_window() {
             return;
-        };
+        }
+        let current = &self.desktops[self.current_desktop];
+        let front: Vec<_> = current
+            .elements()
+            .rev()
+            .filter(|window| {
+                window.alive()
+                    && window.toplevel().unwrap().parent().is_none()
+                    && !is_full_screen(window)
+            })
+            .filter_map(|window| {
+                let frame = current.element_geometry(window)?;
+                (!frame.size.is_empty()).then(|| (window.clone(), frame))
+            })
+            .take(tiles.len())
+            .collect();
+        if front.len() > 1 {
+            for ((window, frame), tile) in front.iter().zip(tiles) {
+                self.tile_window(window, *frame, *tile);
+            }
+        }
+    }
+
+    fn tile_window(&mut self, window: &Window, frame: Rectangle<i32, Logical>, tile: Tile) {
         let Some(free) = self.work_area() else {
             return;
         };
         let target = tiled_frame(free, frame.size, tile);
-        if !fits(&window, window.client_size(target.size)) {
+        if !fits(window, window.client_size(target.size)) {
             return;
         }
         if tile != Tile::Center {
@@ -90,44 +157,53 @@ impl State {
             let untiled = saved.get().map_or(frame, |(untiled, _)| untiled);
             saved.set(Some((untiled, tile)));
         }
-        self.move_resize(&window, target);
+        self.move_resize(window, target);
     }
 
     pub fn restore_tiled(&mut self) {
-        let Some((window, _)) = self.tiling_target() else {
-            return;
-        };
+        if let Some((window, _)) = self.tiling_target() {
+            self.restore_window(&window);
+        }
+    }
+
+    pub fn restore_window(&mut self, window: &Window) {
         let Some((saved, _)) = window.user_data().get::<SavedFrame>().and_then(Cell::take) else {
             return;
         };
-        self.move_resize(&window, saved);
+        self.move_resize(window, saved);
     }
 
     pub fn toggle_fill(&mut self) {
-        let filled =
-            self.tiling_target()
-                .zip(self.work_area())
-                .is_some_and(|((window, frame), free)| {
-                    let saved = window.user_data().get::<SavedFrame>().and_then(Cell::get);
-                    saved.is_some_and(|(_, tile)| tile == Tile::Fill)
-                        && tiled_frame(free, frame.size, Tile::Fill).loc == frame.loc
-                });
+        if let Some((window, frame)) = self.tiling_target() {
+            self.toggle_window_fill(&window, frame);
+        }
+    }
+
+    pub fn toggle_window_fill(&mut self, window: &Window, frame: Rectangle<i32, Logical>) {
+        let filled = self.work_area().is_some_and(|free| {
+            let saved = window.user_data().get::<SavedFrame>().and_then(Cell::get);
+            saved.is_some_and(|(_, tile)| tile == Tile::Fill)
+                && tiled_frame(free, frame.size, Tile::Fill).loc == frame.loc
+        });
         if filled {
-            self.restore_tiled();
+            self.restore_window(window);
         } else {
-            self.tile(Tile::Fill);
+            self.tile_window(window, frame, Tile::Fill);
         }
     }
 
     fn tiling_target(&self) -> Option<(Window, Rectangle<i32, Logical>)> {
-        if self.seat.get_pointer().unwrap().is_grabbed() {
+        let window = self.top_window()?;
+        self.tiling_frame(&window).map(|frame| (window, frame))
+    }
+
+    pub fn tiling_frame(&self, window: &Window) -> Option<Rectangle<i32, Logical>> {
+        if self.dragging_window() || is_full_screen(window) {
             return None;
         }
-        let window = self.top_window().filter(|window| !is_full_screen(window))?;
-        let frame = self.desktops[self.current_desktop]
-            .element_geometry(&window)
-            .filter(|frame| !frame.size.is_empty())?;
-        Some((window, frame))
+        self.desktops[self.current_desktop]
+            .element_geometry(window)
+            .filter(|frame| !frame.size.is_empty())
     }
 
     fn move_resize(&mut self, window: &Window, target: Rectangle<i32, Logical>) {
@@ -193,6 +269,23 @@ mod tests {
         assert_eq!(top.loc.y + top.size.h + MARGIN, bottom.loc.y);
         assert_eq!(bottom.loc.y + bottom.size.h, free.size.h - MARGIN);
         assert_eq!(bottom.size.h - top.size.h, (free.size.h - 3 * MARGIN) % 2);
+    }
+
+    #[test]
+    fn each_quarter_is_the_crossing_of_a_vertical_and_a_horizontal_half() {
+        let free = display();
+        let half = |tile| tiled_frame(free, window(), tile);
+        let crossing = |column: Tile, row: Tile| {
+            let (column, row) = (half(column), half(row));
+            Rectangle::new(
+                (column.loc.x, row.loc.y).into(),
+                (column.size.w, row.size.h).into(),
+            )
+        };
+        assert_eq!(half(Tile::TopLeft), crossing(Tile::Left, Tile::Top));
+        assert_eq!(half(Tile::TopRight), crossing(Tile::Right, Tile::Top));
+        assert_eq!(half(Tile::BottomLeft), crossing(Tile::Left, Tile::Bottom));
+        assert_eq!(half(Tile::BottomRight), crossing(Tile::Right, Tile::Bottom));
     }
 
     #[test]

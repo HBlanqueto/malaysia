@@ -1,4 +1,5 @@
 pub mod appmenu;
+pub mod arrange;
 pub mod effects;
 pub mod expansion_toggle;
 pub mod focus;

@@ -1,6 +1,7 @@
 mod bus;
 mod focus;
 mod items;
+mod window;
 
 use std::time::Duration;
 
@@ -23,6 +24,7 @@ use crate::localize::tr;
 use bus::{Request, use_app_menus};
 pub use focus::MenuAddress;
 use items::AppMenu;
+use limitless::client::arrange::limitless_arrange_v1::limitless_arrange_v1::LimitlessArrangeV1;
 
 const SYSTEM_SYMBOL: Symbol = Symbol::DesktopComputer;
 const CLOCK_TICK: Duration = Duration::from_secs(1);
@@ -36,10 +38,12 @@ pub fn run() -> Result<(), RunError> {
         exclusive_zone: MENUBAR_HEIGHT,
         keyboard: KeyboardInteractivity::OnDemand,
     };
-    layer::run(strip, |followed, _| AppComponent::new(Bar(followed)))
+    layer::run(strip, |followed, strip| {
+        AppComponent::new(Bar(followed, strip.arrange))
+    })
 }
 
-struct Bar(Followed);
+struct Bar(Followed, Option<LimitlessArrangeV1>);
 
 impl Bar {
     fn active_app(&self) -> Option<String> {
@@ -58,16 +62,19 @@ impl App for Bar {
         let shown = shown.read().clone();
         let address = self.0.menu.read().clone();
         let current = shown.address == address.or_fushi();
-        let menus = match self.active_app() {
+        let menus = window::with_window_menu(match self.active_app() {
             Some(name) if address.service.is_empty() => titled(name, Vec::new()),
             Some(name) if current => titled(name, shown.menus),
             _ => shown.menus,
-        };
+        });
+        let arrange = self.1.clone();
         let clock = use_clock();
         let palette = resolved().shell;
         let choose = Callback::new(move |id: String| {
             if let Ok(id) = id.parse() {
                 let _ = requests.unbounded_send(Request::Click(shown.address.clone(), id));
+            } else if let Some((arrange, layout)) = arrange.as_ref().zip(window::arrangement(&id)) {
+                arrange.arrange(layout);
             }
         });
         let titles = menus.into_iter().enumerate().map(|(index, menu)| {

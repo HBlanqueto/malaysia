@@ -181,6 +181,21 @@ impl XdgShellHandler for State {
         self.request_leave_full_screen(&surface);
     }
 
+    fn maximize_request(&mut self, surface: ToplevelSurface) {
+        let Some(window) = self.window_for_surface(surface.wl_surface()).cloned() else {
+            return;
+        };
+        if let Some(frame) = self.tiling_frame(&window) {
+            self.toggle_window_fill(&window, frame);
+        }
+    }
+
+    fn unmaximize_request(&mut self, surface: ToplevelSurface) {
+        if let Some(window) = self.window_for_surface(surface.wl_surface()).cloned() {
+            self.restore_window(&window);
+        }
+    }
+
     fn move_request(&mut self, surface: ToplevelSurface, _seat: WlSeat, serial: Serial) {
         if let Some((start_data, window, initial_location)) = self.grab_start(&surface, serial) {
             let grab = WindowGrab {

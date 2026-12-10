@@ -5,6 +5,7 @@ use bk::extension::{
 use bk::platform::RunError;
 use freya_core::integration::AppComponent;
 use freya_core::prelude::State;
+use limitless::client::arrange::limitless_arrange_v1::limitless_arrange_v1::LimitlessArrangeV1;
 use limitless::client::focus::limitless_focus_v1::limitless_focus_manager_v1::LimitlessFocusManagerV1;
 use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::protocol::wl_surface::WlSurface;
@@ -38,6 +39,7 @@ pub struct Strip {
 #[derive(Clone, PartialEq)]
 pub struct StripHandle {
     pub seat: WlSeat,
+    pub arrange: Option<LimitlessArrangeV1>,
     layer: ZwlrLayerSurfaceV1,
     surface: WlSurface,
 }
@@ -105,6 +107,7 @@ pub fn run(
     surface.commit();
     let handle = StripHandle {
         seat,
+        arrange: globals.bind(&qh, 1..=1, Shell).ok(),
         layer: layer.clone(),
         surface: surface.clone(),
     };

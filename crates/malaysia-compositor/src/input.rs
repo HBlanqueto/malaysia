@@ -22,7 +22,7 @@ use smithay::wayland::shell::wlr_layer::KeyboardInteractivity;
 use crate::state::{Backend, State};
 use crate::windows::frame::Window;
 use crate::windows::sheet::{main_window, modal_child};
-use crate::windows::tiling::Tile;
+use crate::windows::tiling::{BOTTOM_TOP, LEFT_RIGHT, RIGHT_LEFT, TOP_BOTTOM, Tile};
 use crate::workspaces::desktops::{Direction, send_changed_state};
 use crate::workspaces::full_screen::nth_desktop;
 use crate::workspaces::swipe::{self, Swipe};
@@ -38,6 +38,7 @@ enum KeyAction {
     SwitchDesktop(Direction),
     GoToDesktop(usize),
     Tile(Tile),
+    TileTogether(&'static [Tile]),
     RestoreTiled,
     OpenExpansion,
     CloseExpansion,
@@ -57,6 +58,7 @@ fn key_action(
     let control_only = modifiers.ctrl && !modifiers.alt && !modifiers.shift && !modifiers.logo;
     let control_super = modifiers.ctrl && modifiers.logo && !modifiers.alt && !modifiers.shift;
     let control_alt = modifiers.ctrl && modifiers.alt && !modifiers.shift && !modifiers.logo;
+    let control_shift_super = modifiers.ctrl && modifiers.shift && modifiers.logo && !modifiers.alt;
     let unmodified = !modifiers.ctrl && !modifiers.alt && !modifiers.shift && !modifiers.logo;
     match keysym.raw() {
         vt @ keysyms::KEY_XF86Switch_VT_1..=keysyms::KEY_XF86Switch_VT_12 => Some(
@@ -86,6 +88,10 @@ fn key_action(
         keysyms::KEY_Up if control_super => Some(KeyAction::Tile(Tile::Top)),
         keysyms::KEY_Down if control_super => Some(KeyAction::Tile(Tile::Bottom)),
         keysyms::KEY_r | keysyms::KEY_R if control_super => Some(KeyAction::RestoreTiled),
+        keysyms::KEY_Left if control_shift_super => Some(KeyAction::TileTogether(LEFT_RIGHT)),
+        keysyms::KEY_Right if control_shift_super => Some(KeyAction::TileTogether(RIGHT_LEFT)),
+        keysyms::KEY_Up if control_shift_super => Some(KeyAction::TileTogether(TOP_BOTTOM)),
+        keysyms::KEY_Down if control_shift_super => Some(KeyAction::TileTogether(BOTTOM_TOP)),
         _ => None,
     }
 }
@@ -169,6 +175,7 @@ impl State {
                         }
                     }
                     Some(KeyAction::Tile(tile)) => self.tile(tile),
+                    Some(KeyAction::TileTogether(tiles)) => self.tile_together(tiles),
                     Some(KeyAction::RestoreTiled) => self.restore_tiled(),
                     Some(KeyAction::OpenExpansion) => self.open_expansion(None, event.time()),
                     Some(KeyAction::CloseExpansion) => self.close_expansion(None, event.time()),
