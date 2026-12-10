@@ -6,6 +6,7 @@ use smithay::backend::input::{
     KeyboardKeyEvent, MouseButton, PointerAxisEvent, PointerButtonEvent, PointerMotionEvent,
 };
 use smithay::desktop::{Window, WindowSurfaceType};
+use smithay::input::SeatHandler;
 use smithay::input::dnd::DnDGrab;
 use smithay::input::keyboard::{FilterResult, Keysym, ModifiersState, keysyms};
 use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent};
@@ -221,6 +222,9 @@ impl State {
                             .map(|(window, _)| window.clone())
                         {
                             Some(window) => self.focus_window(&window, serial),
+                            None if self.is_desktop(self.current_desktop) => {
+                                self.clear_focus(serial)
+                            }
                             None if event.button() == Some(MouseButton::Left) => {
                                 self.press_divider(event.button_code(), event.time(), serial)
                             }
@@ -422,6 +426,24 @@ impl State {
             .get_keyboard()
             .unwrap()
             .set_focus(self, Some(surface), serial);
+        self.needs_redraw = true;
+    }
+
+    pub fn clear_focus(&mut self, serial: Serial) {
+        for window in self.desktops[self.current_desktop].elements() {
+            window.set_activated(false);
+            send_changed_state(window);
+        }
+        let layer = self.exclusive_layer();
+        let unfocused = layer.is_none();
+        self.seat
+            .get_keyboard()
+            .unwrap()
+            .set_focus(self, layer, serial);
+        if unfocused {
+            let seat = self.seat.clone();
+            self.focus_changed(&seat, None);
+        }
         self.needs_redraw = true;
     }
 

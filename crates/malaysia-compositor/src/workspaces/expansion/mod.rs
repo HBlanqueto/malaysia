@@ -843,9 +843,10 @@ impl State {
         self.expansion.strip.moving = None;
         self.expansion.clear_preview();
         self.aim_expansion(false);
-        let focused = picked.or_else(|| self.top_window());
-        if let Some(window) = focused {
-            self.focus_window(&window, SERIAL_COUNTER.next_serial());
+        let serial = SERIAL_COUNTER.next_serial();
+        match picked {
+            Some(window) => self.focus_window(&window, serial),
+            None => self.focus_top_window(serial),
         }
         self.move_pointer(location, time);
     }

@@ -27,6 +27,7 @@ use smithay::input::{SeatState, keyboard::XkbConfig};
 use smithay::reexports::calloop::signals::{Signal, Signals};
 use smithay::reexports::calloop::{EventLoop, Interest, Mode, PostAction, generic::Generic};
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::WmCapabilities;
+use smithay::reexports::wayland_protocols_wlr::foreign_toplevel::v1::server::zwlr_foreign_toplevel_manager_v1::ZwlrForeignToplevelManagerV1;
 use smithay::reexports::wayland_server::Display;
 use smithay::wayland::compositor::CompositorState;
 use smithay::wayland::dmabuf::{DmabufFeedback, DmabufFeedbackBuilder, DmabufState};
@@ -49,6 +50,7 @@ use crate::protocols::appmenu::AppmenuManager;
 use crate::protocols::effects::EffectsManager;
 use crate::protocols::expansion_toggle::ExpansionToggle;
 use crate::protocols::focus::{FocusManager, GlobalMenu};
+use crate::protocols::toplevels::ToplevelManager;
 use crate::protocols::window_style::WindowStyle;
 use crate::state::{Backend, ClientState, State};
 use crate::workspaces::expansion::Expansion;
@@ -154,6 +156,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         protocols::appmenu::VERSION,
         AppmenuManager,
     );
+    display_handle.create_global::<State, ZwlrForeignToplevelManagerV1, _>(
+        protocols::toplevels::VERSION,
+        ToplevelManager,
+    );
 
     let mut dmabuf_state = DmabufState::new();
     match dmabuf_feedback(&mut backend) {
@@ -199,6 +205,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         wallpaper_sample: None,
         wallpaper_changed: false,
         global_menu: GlobalMenu::default(),
+        toplevel_followers: Vec::new(),
         bar_reveal: BarReveal::default(),
     };
     if let Err(error) = config::watch_appearance(&state.loop_handle) {
@@ -210,6 +217,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             desktop.refresh();
         }
         state.popups.cleanup();
+        state.refresh_toplevels();
         state.redraw_if_needed();
         if let Err(error) = state.display_handle.flush_clients() {
             tracing::warn!(%error, "client flush failed");

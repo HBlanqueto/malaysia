@@ -35,8 +35,9 @@ use crate::backend::winit::Winit;
 use crate::effects::{
     Backdrop, Badge, Clipped, Effects, Glass, Lines, Name, Placement, Shadow, Title, round_edges,
 };
-use crate::layers::{BarReveal, push_shell};
+use crate::layers::{BarReveal, ShellShown, push_shell};
 use crate::protocols::focus::GlobalMenu;
+use crate::protocols::toplevels::Follower;
 use crate::wallpaper::tint::Sample;
 use crate::wallpaper::{send_wallpaper_frames, update_wallpaper_scanout, wallpapers};
 use crate::windows::sheet::main_window;
@@ -72,7 +73,8 @@ pub struct Row<'a> {
     pub expansion: &'a Expansion,
     pub pointer: Point<f64, Logical>,
     pub layers: &'a LayerMap,
-    pub bar_shown: f64,
+    pub shell_shown: ShellShown,
+    pub focused: bool,
 }
 
 pub fn elements(
@@ -90,14 +92,21 @@ pub fn elements(
         expansion,
         pointer,
         layers,
-        bar_shown,
+        shell_shown,
+        focused,
     } = row;
     let position = slide.map_or(current as f64, |slide| slide.position.value);
     let carried = slide.and_then(|slide| slide.carried.as_ref());
     let vacated = slide.and_then(|slide| slide.vacated);
     let scale = output.current_scale().fractional_scale();
     push_shell(
-        renderer, effects, layers, expansion, bar_shown, scale, frame,
+        renderer,
+        effects,
+        layers,
+        expansion,
+        shell_shown,
+        scale,
+        frame,
     );
     let width = output.current_mode().map_or(0, |mode| mode.size.w);
     let height = output.current_mode().map_or(0, |mode| mode.size.h);
@@ -106,8 +115,8 @@ pub fn elements(
         let slot = index + usize::from(vacated.is_some_and(|vacated| index >= vacated));
         desktop_x(slot, position, stride)
     };
-    let top = desktops[current].elements().next_back();
-    let sheeted_main = main_window(&desktops[current]);
+    let top = desktops[current].elements().next_back().filter(|_| focused);
+    let sheeted_main = main_window(&desktops[current]).filter(|_| focused);
     let output_geometry = desktops[current].output_geometry(output);
     let lifted = output_geometry
         .and_then(|geometry| expansion.lifted(desktops, geometry.size.to_f64(), pointer));
@@ -486,6 +495,7 @@ pub struct State {
     pub wallpaper_sample: Option<Sample>,
     pub wallpaper_changed: bool,
     pub global_menu: GlobalMenu,
+    pub toplevel_followers: Vec<Follower>,
     pub bar_reveal: BarReveal,
 }
 
@@ -531,7 +541,8 @@ impl State {
             expansion: &self.expansion,
             pointer,
             layers: &layers,
-            bar_shown: self.bar_shown(),
+            shell_shown: self.shell_shown(),
+            focused: self.global_menu.toplevel.is_some(),
         };
         if let Backend::Drm(drm) = &mut self.backend {
             drm.push_cursor(

@@ -1,6 +1,6 @@
-mod dbusmenu;
+mod bus;
 mod focus;
-mod layer;
+mod items;
 
 use std::time::Duration;
 
@@ -13,50 +13,73 @@ use ctdesign::{BODY, Font, HEADLINE, MENUBAR_HEIGHT, MENUBAR_ITEM_PADDING_X, MEN
 use freya_core::integration::AppComponent;
 use freya_core::prelude::*;
 use torin::prelude::{Alignment, Area, Content, Direction, Gaps, Size};
+use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::{
+    Anchor, KeyboardInteractivity,
+};
 
+use crate::apps::App as DesktopApp;
+use crate::layer::{self, Followed, Strip};
 use crate::localize::tr;
-use dbusmenu::{Request, use_app_menus};
+use bus::{Request, use_app_menus};
+pub use focus::MenuAddress;
+use items::AppMenu;
 
 const SYSTEM_SYMBOL: Symbol = Symbol::DesktopComputer;
 const CLOCK_TICK: Duration = Duration::from_secs(1);
-
-#[derive(Clone, Default, PartialEq)]
-pub struct MenuAddress {
-    pub service: String,
-    pub path: String,
-}
+const ITEM_PADDING: Gaps = Gaps::new_symmetric(0.0, MENUBAR_ITEM_PADDING_X);
 
 pub fn run() -> Result<(), RunError> {
-    let address = State::create_global(MenuAddress::default());
-    layer::run_bar(AppComponent::new(Bar(address)), address)
+    let strip = Strip {
+        namespace: "menubar",
+        anchor: Anchor::Top | Anchor::Left | Anchor::Right,
+        size: (0, MENUBAR_HEIGHT as u32),
+        exclusive_zone: MENUBAR_HEIGHT,
+        keyboard: KeyboardInteractivity::OnDemand,
+    };
+    layer::run(strip, |followed, _| AppComponent::new(Bar(followed)))
 }
 
-struct Bar(State<MenuAddress>);
+struct Bar(Followed);
+
+impl Bar {
+    fn app_without_menus(&self) -> Option<AppMenu> {
+        if !self.0.menu.read().service.is_empty() {
+            return None;
+        }
+        let toplevels = self.0.toplevels.read();
+        let id = toplevels
+            .iter()
+            .find(|toplevel| toplevel.active && !toplevel.app_id.is_empty())
+            .map(|toplevel| &toplevel.app_id)?;
+        Some(AppMenu {
+            title: DesktopApp::find(id).map_or_else(|| id.clone(), |app| app.name),
+            items: Vec::new(),
+        })
+    }
+}
 
 impl App for Bar {
     fn render(&self) -> impl IntoElement {
-        let (menus, requests) = use_app_menus(self.0);
+        let (menus, requests) = use_app_menus(self.0.menu);
         let clock = use_clock();
-        let shell = resolved().shell;
+        let palette = resolved().shell;
         let choose = Callback::new(move |id: String| {
             if let Ok(id) = id.parse() {
                 let _ = requests.unbounded_send(Request::Click(id));
             }
         });
-        let titles = menus
-            .read()
-            .iter()
-            .enumerate()
-            .map(|(index, menu)| {
-                let face = if index == 0 { HEADLINE } else { BODY };
-                Title {
-                    heading: Heading::Text(menu.title.clone(), face),
-                    items: menu.items.clone(),
-                    on_choose: choose.clone(),
-                }
-                .into()
-            })
-            .collect::<Vec<Element>>();
+        let menus = self
+            .app_without_menus()
+            .map_or_else(|| menus.read().clone(), |app| vec![app]);
+        let titles = menus.into_iter().enumerate().map(|(index, menu)| {
+            let face = if index == 0 { HEADLINE } else { BODY };
+            Title {
+                heading: Heading::Text(menu.title, face),
+                items: menu.items,
+                on_choose: choose.clone(),
+            }
+            .into_element()
+        });
         let time = (*clock.read())
             .map(|(hour, minute)| format!("{hour:02}:{minute:02}"))
             .unwrap_or_default();
@@ -64,26 +87,21 @@ impl App for Bar {
             .a11y_role(AccessibilityRole::MenuBar)
             .width(Size::fill())
             .height(Size::px(MENUBAR_HEIGHT as f32))
-            .background(color(shell.bar))
+            .background(color(palette.bar))
             .direction(Direction::Horizontal)
             .content(Content::flex())
             .cross_align(Alignment::Center)
             .child(Title {
                 heading: Heading::System,
                 items: system_items(),
-                on_choose: Callback::new(|_: String| {}),
+                on_choose: Callback::new(|_| {}),
             })
             .children(titles)
             .child(rect().width(Size::flex(1.0)))
             .child(
                 rect()
-                    .padding(Gaps::new(
-                        0.0,
-                        MENUBAR_ITEM_PADDING_X,
-                        0.0,
-                        MENUBAR_ITEM_PADDING_X,
-                    ))
-                    .child(text(time, BODY, shell.text)),
+                    .padding(ITEM_PADDING)
+                    .child(text(time, BODY, palette.text)),
             )
     }
 }
@@ -100,14 +118,15 @@ fn use_clock() -> State<Option<(u32, u32)>> {
 }
 
 fn system_items() -> Vec<MenuItem> {
+    let pending = |id: &str, title: &'static str| MenuItem::action(id, title).with_enabled(false);
     vec![
-        MenuItem::action("about", tr!("about")),
+        pending("about", tr!("about")),
         MenuItem::Separator,
-        MenuItem::action("settings", tr!("settings")),
+        pending("settings", tr!("settings")),
         MenuItem::Separator,
-        MenuItem::action("sleep", tr!("sleep")).with_enabled(false),
-        MenuItem::action("restart", tr!("restart")).with_enabled(false),
-        MenuItem::action("shut-down", tr!("shut-down")).with_enabled(false),
+        pending("sleep", tr!("sleep")),
+        pending("restart", tr!("restart")),
+        pending("shut-down", tr!("shut-down")),
     ]
 }
 
@@ -141,15 +160,13 @@ impl Component for Title {
             .a11y_role(AccessibilityRole::MenuItem)
             .a11y_alt(alt)
             .height(Size::fill())
-            .padding(Gaps::new(
-                0.0,
-                MENUBAR_ITEM_PADDING_X,
-                0.0,
-                MENUBAR_ITEM_PADDING_X,
-            ))
+            .padding(ITEM_PADDING)
             .center()
             .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
             .on_press(move |_| {
+                if items.is_empty() {
+                    return;
+                }
                 let mut title_and_gap = *area.peek();
                 title_and_gap.size.height += MENUBAR_MENU_GAP;
                 pop_up(items.clone(), title_and_gap, on_choose.clone())

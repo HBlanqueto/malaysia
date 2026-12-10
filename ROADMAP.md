@@ -123,6 +123,7 @@ scale of 5/3):
 | 61 | `malaysia-shell menubar`, the global menu bar | a bar 30 points high across the top shows the system symbol, the focused app's menus with its name in bold, and the clock; its menus open with the menu material; with no window it shows Fushi's | done |
 | 62 | The menu bar in a full-screen Space, on BarrierKit `50654479` | in full screen the bar is gone; with the pointer at the top edge it slides down, and the app's title bar and window buttons come down with it | done |
 | 63 | `limitless_window_style_v1` at version 2: the compositor frames every popup and draws a popover's arrow | Fushi's Edit Tags popover points at its button with macOS's arrow, its outline and shadow run around it, and menus and tooltips keep an outline and a shadow drawn by the compositor | done |
+| 68 | `malaysia-shell dock` and `zwlr_foreign_toplevel_manager_v1`, private to the shell; a click on the wallpaper takes the focus from the windows | a Dock at the bottom opens apps, goes to their windows and opens the Trash; with nothing focused the bar is Fushi's, which the bar keeps running | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -839,6 +840,21 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   row of coloured dots, check marks, submenu chevrons, disabled items and
   shortcuts at the right, as in its window. Not checked: headers, badges and the minimized mark on screen; another app's
   menus; light.
+
+- The Dock and Fushi behind the bar (step 68, 2026-12-10), nested on
+  llvmpipe in the box of `vm.sh` with Fushi `ee14598`: a click on the
+  wallpaper greys the windows and the bar shows Fushi's menus; with foot
+  focused it shows only Foot; Fushi killed comes back in about a second; New
+  Fushi Window opens a window when Fushi has none. In the Dock, Fushi and
+  foot go to their window, also from a Desktop to a full-screen Space,
+  Expansion opens, the Trash opens in Fushi and a name shows under the
+  pointer. In full screen the Dock is hidden and only the bar comes down.
+  Known: New Fushi Window does nothing when Fushi has windows and none is
+  focused, because BarrierKit turns it into Activate. An app whose `app_id`
+  is not the name of its desktop entry gets a question mark. The Dock's
+  measures are constants of the shell until `ctdesign` has them again. About
+  and System Settings are greyed until they do something. Not checked:
+  directly on a display, light, scale 2, more apps than fit the width.
 
 - A dark menu's outline goes all around (step 67, 2026-12-07), nested with
   Fushi: the owner chose to darken the pixel above and below a menu at

@@ -306,13 +306,7 @@ impl State {
     pub fn focus_top_window(&mut self, serial: Serial) {
         match self.top_window() {
             Some(window) => self.focus_window(&window, serial),
-            None => {
-                let focus = self.exclusive_layer();
-                self.seat
-                    .get_keyboard()
-                    .unwrap()
-                    .set_focus(self, focus, serial)
-            }
+            None => self.clear_focus(serial),
         }
     }
 

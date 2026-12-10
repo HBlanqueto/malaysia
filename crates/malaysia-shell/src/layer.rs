@@ -3,21 +3,51 @@ use bk::extension::{
     SurfaceRole,
 };
 use bk::platform::RunError;
-use ctdesign::MENUBAR_HEIGHT;
 use freya_core::integration::AppComponent;
 use freya_core::prelude::State;
 use limitless::client::focus::limitless_focus_v1::limitless_focus_manager_v1::LimitlessFocusManagerV1;
+use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::protocol::wl_surface::WlSurface;
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
 use wayland_protocols::xdg::shell::client::xdg_popup::XdgPopup;
+use wayland_protocols_wlr::foreign_toplevel::v1::client::zwlr_foreign_toplevel_manager_v1::ZwlrForeignToplevelManagerV1;
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_shell_v1::{self, ZwlrLayerShellV1};
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::{
     self, Anchor, KeyboardInteractivity, ZwlrLayerSurfaceV1,
 };
 
-use super::MenuAddress;
+use crate::menubar::MenuAddress;
+use crate::toplevels::Toplevel;
 
-pub struct Menubar;
+pub struct Shell;
+
+#[derive(Clone, Copy)]
+pub struct Followed {
+    pub menu: State<MenuAddress>,
+    pub toplevels: State<Vec<Toplevel>>,
+}
+
+pub struct Strip {
+    pub namespace: &'static str,
+    pub anchor: Anchor,
+    pub size: (u32, u32),
+    pub exclusive_zone: i32,
+    pub keyboard: KeyboardInteractivity,
+}
+
+#[derive(Clone, PartialEq)]
+pub struct StripHandle {
+    pub seat: WlSeat,
+    layer: ZwlrLayerSurfaceV1,
+    surface: WlSurface,
+}
+
+impl StripHandle {
+    pub fn resize(&self, (width, height): (u32, u32)) {
+        self.layer.set_size(width, height);
+        self.surface.commit();
+    }
+}
 
 const NO_HOOKS: ExtensionHooks = ExtensionHooks {
     provide_contexts: |_, _| {},
@@ -27,7 +57,10 @@ const NO_HOOKS: ExtensionHooks = ExtensionHooks {
     kit_event: |_, _, _| {},
 };
 
-pub fn run_bar(app: AppComponent, address: State<MenuAddress>) -> Result<(), RunError> {
+pub fn run(
+    strip: Strip,
+    app: impl FnOnce(Followed, StripHandle) -> AppComponent,
+) -> Result<(), RunError> {
     let Connected {
         conn,
         event_queue,
@@ -36,10 +69,21 @@ pub fn run_bar(app: AppComponent, address: State<MenuAddress>) -> Result<(), Run
     } = Runtime::connect()?;
     let qh = rt.qh.clone();
     let layer_shell: ZwlrLayerShellV1 = globals
-        .bind(&qh, 1..=4, Menubar)
+        .bind(&qh, 1..=4, Shell)
         .map_err(|_| RunError::MissingGlobal("zwlr_layer_shell_v1"))?;
+    let seat = rt
+        .seat_handle
+        .clone()
+        .ok_or(RunError::MissingGlobal("wl_seat"))?;
+    let _toplevels: ZwlrForeignToplevelManagerV1 = globals
+        .bind(&qh, 1..=1, Shell)
+        .map_err(|_| RunError::MissingGlobal("zwlr_foreign_toplevel_manager_v1"))?;
+    let followed = Followed {
+        menu: State::create_global(MenuAddress::default()),
+        toplevels: State::create_global(Vec::new()),
+    };
     rt.extension = Some(Extension {
-        state: Box::new(address),
+        state: Box::new(followed),
         hooks: NO_HOOKS,
     });
     let surface = rt.compositor.create_surface(&qh);
@@ -47,25 +91,29 @@ pub fn run_bar(app: AppComponent, address: State<MenuAddress>) -> Result<(), Run
         &surface,
         None,
         zwlr_layer_shell_v1::Layer::Top,
-        "menubar".to_owned(),
+        strip.namespace.to_owned(),
         &qh,
-        Menubar,
+        Shell,
     );
-    let height = MENUBAR_HEIGHT as u32;
-    layer.set_anchor(Anchor::Top | Anchor::Left | Anchor::Right);
-    layer.set_size(0, height);
-    layer.set_exclusive_zone(MENUBAR_HEIGHT);
-    layer.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
+    layer.set_anchor(strip.anchor);
+    layer.set_size(strip.size.0, strip.size.1);
+    layer.set_exclusive_zone(strip.exclusive_zone);
+    layer.set_keyboard_interactivity(strip.keyboard);
     if let Ok(focus) = globals.bind::<LimitlessFocusManagerV1, _, _>(&qh, 6..=6, ()) {
-        focus.get_focus_surface(&surface, &qh, Menubar);
+        focus.get_focus_surface(&surface, &qh, Shell);
     }
     surface.commit();
+    let handle = StripHandle {
+        seat,
+        layer: layer.clone(),
+        surface: surface.clone(),
+    };
     let app = AppInstance::new(
         &rt.host(),
         surface.id(),
-        app,
+        app(followed, handle),
         1.0,
-        (0, height),
+        strip.size,
         InstanceRole::Surface,
         |_| {},
     );
@@ -102,24 +150,24 @@ impl ExtensionRole for LayerRole {
     }
 }
 
-impl Dispatch<ZwlrLayerShellV1, Menubar> for Runtime {
+impl Dispatch<ZwlrLayerShellV1, Shell> for Runtime {
     fn event(
         _: &mut Self,
         _: &ZwlrLayerShellV1,
         _: zwlr_layer_shell_v1::Event,
-        _: &Menubar,
+        _: &Shell,
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
     }
 }
 
-impl Dispatch<ZwlrLayerSurfaceV1, Menubar> for Runtime {
+impl Dispatch<ZwlrLayerSurfaceV1, Shell> for Runtime {
     fn event(
         rt: &mut Self,
         layer: &ZwlrLayerSurfaceV1,
         event: zwlr_layer_surface_v1::Event,
-        _: &Menubar,
+        _: &Shell,
         _: &Connection,
         qh: &QueueHandle<Self>,
     ) {

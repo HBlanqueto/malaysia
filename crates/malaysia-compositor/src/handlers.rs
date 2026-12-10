@@ -152,7 +152,9 @@ impl XdgShellHandler for State {
         self.forget_expansion_app(&surface);
         self.arrange_expansion();
         if self.global_menu.toplevel.as_ref() == Some(surface.wl_surface()) {
-            self.global_menu.toplevel = None;
+            self.global_menu.toplevel = self
+                .top_window()
+                .map(|window| window.toplevel().unwrap().wl_surface().clone());
             self.send_menu();
         }
         let keyboard = self.seat.get_keyboard().unwrap();
@@ -235,7 +237,12 @@ impl XdgShellHandler for State {
                         .is_none()
             });
         if menu_closed_on_bar {
-            self.focus_top_window(SERIAL_COUNTER.next_serial());
+            let serial = SERIAL_COUNTER.next_serial();
+            if self.global_menu.toplevel.is_some() {
+                self.focus_top_window(serial);
+            } else {
+                self.clear_focus(serial);
+            }
         }
         self.needs_redraw = true;
     }
@@ -354,7 +361,12 @@ impl State {
                 .desktops
                 .iter()
                 .find_map(|desktop| desktop.element_geometry(window))?;
-            return Some((self.work_area()?, window_geometry.loc));
+            let bounds = if is_full_screen(window) {
+                self.output_geometry()?
+            } else {
+                self.work_area()?
+            };
+            return Some((bounds, window_geometry.loc));
         }
         let layer = self.shell_layer(&root)?;
         let output = self.output_geometry()?;

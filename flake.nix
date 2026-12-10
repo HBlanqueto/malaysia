@@ -490,6 +490,7 @@
             inputsFrom = [ self.packages.${system}.default ];
             packages = with pkgs; [
               clippy
+              dbus
               foot
               mold
               rustfmt

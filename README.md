@@ -16,7 +16,13 @@ every Desktop; no other program may be the wallpaper. The shell, `malaysia-shell
 place surfaces on the Top and Overlay layers; their exclusive zones shrink
 the area where windows are placed and tiled. Its menu bar, `malaysia-shell menubar`,
 shows the focused app's menus, which apps publish with `org_kde_kwin_appmenu`
-and `com.canonical.dbusmenu`, with their Option alternates, one point below the bar, and the clock. In a full-screen Space the bar hides and comes down
+and `com.canonical.dbusmenu`, with their Option alternates, one point below the bar, and the clock. An app with no
+menus shows only its name. A click on the wallpaper, or a Desktop with no window, gives the bar to Fushi, as
+Finder on macOS; the bar starts Fushi through D-Bus and starts it again if it ends. The Dock,
+`malaysia-shell dock`, shows Fushi, Expansion and foot when they are installed, the other open apps and the
+Trash, with a dot under each open app; a click opens the app or goes to its last used window, on any Desktop. It
+has no blur, magnification or auto-hide yet, and hides in full screen. The shell learns the windows through
+`zwlr_foreign_toplevel_manager_v1`, which lists them to no other program. In a full-screen Space the bar hides and comes down
 when the pointer rests at the top edge, with the app's title bar. The compositor
 draws the outline and the shadow of an app's popups, with Finder's dark menu and popover rim and a dark menu's outline all around, and a popover's arrow. A BarrierKit app that
 asks for it through `limitless_effects_v1` gets a material or a glass behind
@@ -104,7 +110,9 @@ the quit key, or a signal (SIGTERM, SIGINT or SIGHUP). Nested, the last line
 is always `the winit backend ended`; alone, it means the host went away.
 
 `nix develop -c ./dev.sh demo` builds, starts the nested compositor and opens
-a terminal (`foot`) in it. Closing the window or pressing Ctrl-C ends it.
+the menu bar, the Dock and a terminal (`foot`) in it, on a session bus of its
+own. Fushi appears if its D-Bus service file is installed. Closing the window
+or pressing Ctrl-C ends it.
 
 ```sh
 WAYLAND_DISPLAY=wayland-1 foot

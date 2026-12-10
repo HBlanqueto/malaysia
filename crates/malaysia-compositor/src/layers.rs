@@ -40,8 +40,14 @@ pub fn bar_alpha(expansion: &Expansion) -> f32 {
     (1.0 - expansion.progress.value).clamp(0.0, 1.0) as f32
 }
 
-fn shown(expansion: &Expansion, bar_shown: f64) -> impl Iterator<Item = (Layer, f32)> {
-    let top_alpha = if bar_shown > 0.0 {
+#[derive(Clone, Copy)]
+pub struct ShellShown {
+    bar: f64,
+    dock: f64,
+}
+
+fn shown(expansion: &Expansion, shell: ShellShown) -> impl Iterator<Item = (Layer, f32)> {
+    let top_alpha = if shell.bar > 0.0 {
         bar_alpha(expansion)
     } else {
         0.0
@@ -51,22 +57,34 @@ fn shown(expansion: &Expansion, bar_shown: f64) -> impl Iterator<Item = (Layer, 
         .filter(|(_, alpha)| *alpha > 0.0)
 }
 
+fn is_dock(surface: &LayerSurface) -> bool {
+    surface.namespace() == "dock"
+}
+
 fn bar_bottom(layers: &LayerMap) -> i32 {
     layers
         .layers_on(Layer::Top)
+        .filter(|surface| !is_dock(surface))
         .filter_map(|surface| layers.layer_geometry(surface))
         .map(|geometry| geometry.loc.y + geometry.size.h)
         .max()
         .unwrap_or(0)
 }
 
-fn lift(layer: Layer, layers: &LayerMap, bar_shown: f64) -> Point<f64, Logical> {
-    let hidden = if layer == Layer::Top {
-        (1.0 - bar_shown) * f64::from(bar_bottom(layers))
-    } else {
+fn drawn_at(
+    surface: &LayerSurface,
+    layers: &LayerMap,
+    shell: ShellShown,
+) -> Option<Point<f64, Logical>> {
+    let geometry = layers.layer_geometry(surface)?;
+    let hidden = if surface.layer() != Layer::Top {
         0.0
+    } else if is_dock(surface) {
+        (1.0 - shell.dock) * f64::from(geometry.size.h)
+    } else {
+        (shell.bar - 1.0) * f64::from(bar_bottom(layers))
     };
-    Point::from((0.0, hidden))
+    Some(geometry.loc.to_f64() + Point::from((0.0, hidden)))
 }
 
 fn bar_menu_open(layers: &LayerMap) -> bool {
@@ -82,17 +100,16 @@ pub fn push_shell(
     effects: &Effects,
     layers: &LayerMap,
     expansion: &Expansion,
-    bar_shown: f64,
+    shell: ShellShown,
     scale: f64,
     frame: &mut Vec<Element>,
 ) {
-    for (layer, alpha) in shown(expansion, bar_shown) {
-        let lift = lift(layer, layers, bar_shown);
+    for (layer, alpha) in shown(expansion, shell) {
         for surface in layers.layers_on(layer).rev() {
-            let Some(geometry) = layers.layer_geometry(surface) else {
+            let Some(drawn_at) = drawn_at(surface, layers, shell) else {
                 continue;
             };
-            let location = (geometry.loc.to_f64() - lift).to_physical_precise_round(scale);
+            let location = drawn_at.to_physical_precise_round(scale);
             effects.push_layer_popups(renderer, surface, location, alpha, scale, frame);
             frame.extend(render_elements_from_surface_tree::<_, Element>(
                 renderer,
@@ -111,21 +128,19 @@ impl State {
         &self,
         location: Point<f64, Logical>,
     ) -> Option<(LayerSurface, WlSurface, Point<f64, Logical>)> {
-        let output = self.output_geometry()?.loc;
+        let output = self.output_geometry()?.loc.to_f64();
         let layers = layer_map_for_output(&self.output);
-        let point = location - output.to_f64();
-        let bar_shown = self.bar_shown();
-        shown(&self.expansion, bar_shown).find_map(|(layer, _)| {
-            let lift = lift(layer, &layers, bar_shown);
-            let surface = layers.layer_under(layer, point + lift)?;
-            let origin = layers.layer_geometry(surface)?.loc;
-            let (hit, at) =
-                surface.surface_under(point + lift - origin.to_f64(), WindowSurfaceType::ALL)?;
-            Some((surface.clone(), hit, (at + origin + output).to_f64() - lift))
-        })
+        let shell = self.shell_shown();
+        shown(&self.expansion, shell)
+            .flat_map(|(layer, _)| layers.layers_on(layer).rev())
+            .find_map(|surface| {
+                let origin = output + drawn_at(surface, &layers, shell)?;
+                let (hit, at) = surface.surface_under(location - origin, WindowSurfaceType::ALL)?;
+                Some((surface.clone(), hit, at.to_f64() + origin))
+            })
     }
 
-    pub fn bar_shown(&self) -> f64 {
+    pub fn shell_shown(&self) -> ShellShown {
         let is_desktop = |index: usize| {
             f64::from(u8::from(
                 full_screen_window(&self.desktops[index]).is_none(),
@@ -143,7 +158,10 @@ impl State {
                     + is_desktop(position.ceil() as usize) * fraction
             },
         );
-        desktop_share.max(self.bar_reveal.slide.value)
+        ShellShown {
+            bar: desktop_share.max(self.bar_reveal.slide.value),
+            dock: desktop_share,
+        }
     }
 
     fn full_screen_surface(&self) -> Option<WlSurface> {

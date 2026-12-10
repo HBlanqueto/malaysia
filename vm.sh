@@ -25,6 +25,7 @@ up() {
 		nixpkgs#foot nixpkgs#wayland-utils nixpkgs#mesa-demos
 	in_box sh -c "command -v weston-simple-shm >/dev/null" || in_box nix profile add --impure --expr \
 		'with import (builtins.getFlake "nixpkgs") {}; weston.overrideAttrs (old: { mesonFlags = lib.remove "-Dsimple-clients=" old.mesonFlags ++ ["-Dsimple-clients=shm"]; })'
+	in_box sh -c "mkdir -p /etc/dbus-1 && grep -v /etc/dbus-1/session.conf $PROFILE/share/dbus-1/session.conf >/etc/dbus-1/session.conf"
 	in_box pgrep -x sway >/dev/null || podman exec -d -e DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/0/bus \
 		-e WLR_BACKENDS=headless -e WLR_RENDERER=pixman -e WLR_LIBINPUT_NO_DEVICES=1 "$NAME" \
 		sh -c 'mkdir -p -m700 /run/user/0; exec sway >/tmp/sway.log 2>&1'
