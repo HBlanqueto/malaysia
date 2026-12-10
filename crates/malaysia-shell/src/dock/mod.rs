@@ -18,8 +18,6 @@ use crate::layer::{self, Followed, Strip, StripHandle};
 use crate::localize::tr;
 use crate::toplevels::Toplevel;
 
-const KEPT: [&str; 3] = [FUSHI, "malaysia-expansion", "foot"];
-
 const ICON: f32 = 59.0;
 const TILE: f32 = 63.0;
 const HEIGHT: f32 = 79.0;
@@ -31,11 +29,8 @@ const SEPARATOR_LENGTH: f32 = 51.0;
 const DOT: f32 = 3.0;
 
 pub fn run() -> Result<(), RunError> {
-    let kept: Vec<String> = KEPT
-        .into_iter()
-        .filter(|id| DesktopApp::find(id).is_some())
-        .map(str::to_owned)
-        .collect();
+    let mut kept = malaysia_config::Dock::load().persistent_apps;
+    kept.retain(|id| DesktopApp::find(id).is_some());
     let strip = Strip {
         namespace: "dock",
         anchor: Anchor::Bottom,

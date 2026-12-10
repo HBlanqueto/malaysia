@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use bk::extension::LayoutItem;
-use bk::menu::{CheckState, MenuIcon, MenuItem, strip_mnemonic};
+use bk::menu::{CheckState, MenuIcon, MenuItem};
 use bk::symbol::Symbol;
 use ctdesign::Rgba;
 use zbus::zvariant::OwnedValue;
@@ -42,7 +42,20 @@ fn visible(properties: &Properties) -> bool {
 }
 
 fn label(properties: &Properties) -> String {
-    strip_mnemonic(&text(properties, "label").unwrap_or_default())
+    without_mnemonic(&text(properties, "label").unwrap_or_default())
+}
+
+fn without_mnemonic(label: &str) -> String {
+    let mut shown = String::new();
+    let mut chars = label.chars();
+    while let Some(next) = chars.next() {
+        if next == '_' {
+            shown.extend(chars.next());
+        } else {
+            shown.push(next);
+        }
+    }
+    shown
 }
 
 fn menu_items(children: Vec<OwnedValue>) -> Vec<MenuItem> {
@@ -156,6 +169,13 @@ mod tests {
             .build()
             .unwrap();
         owned(Value::Structure(structure))
+    }
+
+    #[test]
+    fn an_underscore_marks_a_letter_and_two_are_one_underscore() {
+        assert_eq!(without_mnemonic("_File"), "File");
+        assert_eq!(without_mnemonic("Save _As"), "Save As");
+        assert_eq!(without_mnemonic("my__notes.txt"), "my_notes.txt");
     }
 
     #[test]

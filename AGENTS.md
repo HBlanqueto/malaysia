@@ -294,7 +294,8 @@ fn contains_includes_the_top_left_and_excludes_the_bottom_right() { … }
 - One module per topic (`cursor.rs`, `lock.rs`, `spaces.rs`…). If a file
   passes about 1500 lines, the next new function goes in its own module.
 - A new option, anything Settings may change while malaysia runs, is added
-  in `config/` and nowhere else.
+  in `crates/malaysia-config` and nowhere else; the compositor's `config/` only
+  applies it.
 - The visible text of the shell and of Settings goes in
   `i18n/{en,es}/<crate>.ftl` and is read with `tr!`; never a literal in the
   code. Guide: barrierkit's `docs/barrierkit/17-languages.md`.

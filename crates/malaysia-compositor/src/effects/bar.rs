@@ -87,9 +87,11 @@ fn straight(color: Rgba) -> [f32; 4] {
 
 impl Look {
     pub fn new(appearance: &ctappearance::Resolved) -> Look {
+        let surfaces = &appearance.surfaces;
+        let line = surfaces.toolbar_line;
         Look {
-            fill: appearance.surfaces.window,
-            separator: appearance.surfaces.toolbar_line,
+            fill: surfaces.toolbar,
+            separator: surfaces.window.mix(line, line.a),
             title: appearance.palette().row_title,
             lights: appearance.traffic_lights,
             glyphs_always_shown: appearance.differentiate_without_color,

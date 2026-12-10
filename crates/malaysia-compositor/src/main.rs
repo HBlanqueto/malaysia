@@ -19,6 +19,7 @@ use limitless::server::effects::limitless_effects_v1::limitless_effects_v1::Limi
 use limitless::server::expansion::limitless_expansion_v1::limitless_expansion_v1::LimitlessExpansionV1;
 use limitless::server::focus::limitless_focus_v1::limitless_focus_manager_v1::LimitlessFocusManagerV1;
 use limitless::server::style::limitless_window_style_v1::limitless_window_style_v1::LimitlessWindowStyleV1;
+use malaysia_config::Keyboard;
 use smithay::backend::egl::EGLDevice;
 use smithay::backend::renderer::ImportDma;
 use smithay::desktop::{PopupManager, Space};
@@ -47,7 +48,6 @@ use wayland_protocols_plasma::appmenu::server::org_kde_kwin_appmenu_manager::Org
 
 use crate::backend::drm::Drm;
 use crate::backend::winit::Winit;
-use crate::input::{REPEAT_DELAY, REPEAT_RATE};
 use crate::layers::BarReveal;
 use crate::protocols::appmenu::AppmenuManager;
 use crate::protocols::effects::EffectsManager;
@@ -135,7 +135,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut seat_state = SeatState::new();
     let mut seat = seat_state.new_wl_seat(&display_handle, "seat0");
-    seat.add_keyboard(XkbConfig::default(), REPEAT_DELAY, REPEAT_RATE)?;
+    let keyboard = Keyboard::load();
+    seat.add_keyboard(
+        XkbConfig::default(),
+        keyboard.repeat_delay.into(),
+        keyboard.repeat_rate.into(),
+    )?;
     seat.add_pointer();
 
     FractionalScaleManagerState::new::<State>(&display_handle);
@@ -216,8 +221,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         toplevel_followers: Vec::new(),
         bar_reveal: BarReveal::default(),
     };
-    if let Err(error) = config::watch_appearance(&state.loop_handle) {
-        tracing::warn!(%error, "the appearance is not followed live");
+    if let Err(error) = config::watch(&state.loop_handle) {
+        tracing::warn!(%error, "the settings are not followed live");
     }
     state.restyle();
     event_loop.run(None, &mut state, |state| {

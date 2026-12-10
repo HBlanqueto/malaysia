@@ -1,4 +1,5 @@
 use std::cell::{Cell, RefCell};
+use std::iter::successors;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use limitless::server::focus::limitless_focus_v1::limitless_focus_manager_v1::{
@@ -10,6 +11,7 @@ use limitless::server::focus::limitless_focus_v1::limitless_focus_surface_v1::{
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Client, DataInit, DisplayHandle, New, Resource};
 use smithay::wayland::compositor::with_states;
+use smithay::wayland::shell::xdg::XdgToplevelSurfaceData;
 use smithay::wayland::{Dispatch2, GlobalDispatch2};
 
 use crate::protocols::appmenu::MenuAddress;
@@ -67,6 +69,20 @@ pub struct GlobalMenu {
     followers: Vec<LimitlessFocusSurfaceV1>,
 }
 
+fn parent(surface: &WlSurface) -> Option<WlSurface> {
+    with_states(surface, |states| {
+        let role = states.data_map.get::<XdgToplevelSurfaceData>()?;
+        role.lock().unwrap().parent.clone()
+    })
+}
+
+fn menu_address(surface: &WlSurface) -> Option<(String, String)> {
+    with_states(surface, |states| {
+        let menu = states.data_map.get::<MenuAddress>()?;
+        Some(menu.address.borrow().clone()).filter(|(service, _)| !service.is_empty())
+    })
+}
+
 fn update_sent(sent: &mut (String, String), service: &str, path: &str) -> bool {
     if sent.0 == service && sent.1 == path {
         return false;
@@ -85,18 +101,11 @@ impl State {
             sent,
             followers,
         } = &mut self.global_menu;
-        let changed = match toplevel.as_ref().filter(|surface| surface.is_alive()) {
-            Some(surface) => with_states(surface, |states| {
-                match states.data_map.get::<MenuAddress>() {
-                    Some(address) => {
-                        let address = address.0.borrow();
-                        update_sent(sent, &address.0, &address.1)
-                    }
-                    None => update_sent(sent, "", ""),
-                }
-            }),
-            None => update_sent(sent, "", ""),
-        };
+        let (service, path) = successors(toplevel.clone(), parent)
+            .take_while(Resource::is_alive)
+            .find_map(|surface| menu_address(&surface))
+            .unwrap_or_default();
+        let changed = update_sent(sent, &service, &path);
         if changed {
             followers.retain(Resource::is_alive);
             for follower in followers.iter() {

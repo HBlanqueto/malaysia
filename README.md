@@ -16,8 +16,9 @@ every Desktop; no other program may be the wallpaper. The shell, `malaysia-shell
 place surfaces on the Top and Overlay layers; their exclusive zones shrink
 the area where windows are placed and tiled. Its menu bar, `malaysia-shell menubar`,
 shows the focused app's menus, which apps publish with `org_kde_kwin_appmenu`
-and `com.canonical.dbusmenu`, with their Option alternates, one point below the bar, and the clock. An app with no
-menus shows only its name. A click on the wallpaper, or a Desktop with no window, gives the bar to Fushi, as
+and `com.canonical.dbusmenu`, with their Option alternates, one point below the bar, and the clock. Qt and KDE apps
+send theirs because the bar serves `com.canonical.AppMenu.Registrar`. An app with no
+menus, or one that does not answer, shows only its name, and a dialog keeps the menus of its app. A click on the wallpaper, or a Desktop with no window, gives the bar to Fushi, as
 Finder on macOS; the bar starts Fushi through D-Bus and starts it again if it ends. The Dock,
 `malaysia-shell dock`, shows Fushi, Expansion and foot when they are installed, the other open apps and the
 Trash, with a dot under each open app; a click opens the app or goes to its last used window, on any Desktop. It
@@ -91,9 +92,11 @@ The development shell links with `mold` and builds dependencies without
 debug information: a rebuild after one changed file takes about 2 s.
 
 `crates/` holds one crate per program: `malaysia-compositor`,
-`malaysia-wallpaper` and, later, the shell with a folder per component.
+`malaysia-wallpaper` and `malaysia-shell`, with a folder per component.
+`malaysia-config` holds the desktop's settings, their defaults and how they
+are read, apart from the code that uses them.
 Inside the compositor each area is a folder of its own: `backend/`,
-`config/` (what Settings may change while it runs), `effects/` (the blur in
+`config/` (applies the settings that `malaysia-config` reads), `effects/` (the blur in
 `effects/blur/`), `protocols/`, `wallpaper/`, `windows/` and `workspaces/`.
 
 ## Run
@@ -156,13 +159,27 @@ alone.
 The compositor reads its appearance from
 `~/.config/malaysia/appearance.domain`, BarrierKit's store
 (`MALAYSIA_CONFIG_DIR` moves the folder), and follows it live: a saved
-change applies at once. With no file the scheme is light and the accent
-blue. Until the Settings app returns it is edited by hand:
+change applies at once. With no file the look is macOS's with wallpaper
+tinting off: light, neutral solid windows, blue accent and red, yellow and
+green buttons. Until the Settings app returns it is edited by hand:
 
 ```toml
 color_scheme = "dark"    # light, dark or dark_tint
 accent = "purple"        # the ring of Expansion's window and Desktop
 reduced_motion = true    # every spring lands at once, swipes still follow
+wallpaper_tinting = true # windows take some of the wallpaper's colour, in dark
+traffic_lights = "accent" # standard, accent or wallpaper
+```
+
+Two more files in that folder, with their defaults:
+
+```toml
+# dock.domain, read when the Dock starts
+persistent-apps = ["org.malaysia.Fushi", "malaysia-expansion", "foot"]
+
+# keyboard.domain, followed live
+repeat-delay = 200       # milliseconds
+repeat-rate = 25         # keys per second
 ```
 
 `color_scheme` picks the window frame and shadow; `reduced_motion` is Reduce

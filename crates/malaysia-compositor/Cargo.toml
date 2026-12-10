@@ -11,6 +11,7 @@ cosmic-text.workspace = true
 ctappearance.workspace = true
 ctdesign.workspace = true
 limitless.workspace = true
+malaysia-config.workspace = true
 smithay.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

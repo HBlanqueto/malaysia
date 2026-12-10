@@ -42,35 +42,34 @@ pub fn run() -> Result<(), RunError> {
 struct Bar(Followed);
 
 impl Bar {
-    fn app_without_menus(&self) -> Option<AppMenu> {
-        if !self.0.menu.read().service.is_empty() {
-            return None;
-        }
+    fn active_app(&self) -> Option<String> {
         let toplevels = self.0.toplevels.read();
         let id = toplevels
             .iter()
             .find(|toplevel| toplevel.active && !toplevel.app_id.is_empty())
             .map(|toplevel| &toplevel.app_id)?;
-        Some(AppMenu {
-            title: DesktopApp::find(id).map_or_else(|| id.clone(), |app| app.name),
-            items: Vec::new(),
-        })
+        Some(DesktopApp::find(id).map_or_else(|| id.clone(), |app| app.name))
     }
 }
 
 impl App for Bar {
     fn render(&self) -> impl IntoElement {
-        let (menus, requests) = use_app_menus(self.0.menu);
+        let (shown, requests) = use_app_menus(self.0.menu);
+        let shown = shown.read().clone();
+        let address = self.0.menu.read().clone();
+        let current = shown.address == address.or_fushi();
+        let menus = match self.active_app() {
+            Some(name) if address.service.is_empty() => titled(name, Vec::new()),
+            Some(name) if current => titled(name, shown.menus),
+            _ => shown.menus,
+        };
         let clock = use_clock();
         let palette = resolved().shell;
         let choose = Callback::new(move |id: String| {
             if let Ok(id) = id.parse() {
-                let _ = requests.unbounded_send(Request::Click(id));
+                let _ = requests.unbounded_send(Request::Click(shown.address.clone(), id));
             }
         });
-        let menus = self
-            .app_without_menus()
-            .map_or_else(|| menus.read().clone(), |app| vec![app]);
         let titles = menus.into_iter().enumerate().map(|(index, menu)| {
             let face = if index == 0 { HEADLINE } else { BODY };
             Title {
@@ -104,6 +103,14 @@ impl App for Bar {
                     .child(text(time, BODY, palette.text)),
             )
     }
+}
+
+fn titled(name: String, mut menus: Vec<AppMenu>) -> Vec<AppMenu> {
+    if menus.first().is_none_or(|first| first.title != name) {
+        let items = Vec::new();
+        menus.insert(0, AppMenu { title: name, items });
+    }
+    menus
 }
 
 fn use_clock() -> State<Option<(u32, u32)>> {

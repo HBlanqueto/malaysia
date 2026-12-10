@@ -125,6 +125,8 @@ scale of 5/3):
 | 63 | `limitless_window_style_v1` at version 2: the compositor frames every popup and draws a popover's arrow | Fushi's Edit Tags popover points at its button with macOS's arrow, its outline and shadow run around it, and menus and tooltips keep an outline and a shadow drawn by the compositor | done |
 | 68 | `malaysia-shell dock` and `zwlr_foreign_toplevel_manager_v1`, private to the shell; a click on the wallpaper takes the focus from the windows | a Dock at the bottom opens apps, goes to their windows and opens the Trash; with nothing focused the bar is Fushi's, which the bar keeps running | done |
 | 69 | Server-side title bars: `xdg-decoration` and `org_kde_kwin_server_decoration`, with BarrierKit's tokens and traffic lights | foot, Qt, KDE and GTK 3 apps with no header bar get macOS's title bar and can be moved, filled, resized, closed and sent to full screen by it; apps with a bar of their own get none | done |
+| 70 | The menu bar with apps of other toolkits: `com.canonical.AppMenu.Registrar`, a worker that a frozen app cannot stop, and the menus of a dialog's parent | Qt and KDE apps show their menus in the bar after their name in bold; a frozen app shows only its name and the next app's menus come at once; a dialog keeps its app's menus | done |
+| 71 | `malaysia-config`, the crate of the desktop's settings, and macOS's solid look without wallpaper tinting as the default | windows, title bars and apps start with macOS's neutral colours and red, yellow and green buttons; the Dock's apps and the key repeat are read from files | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.
@@ -841,6 +843,30 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   row of coloured dots, check marks, submenu chevrons, disabled items and
   shortcuts at the right, as in its window. Not checked: headers, badges and the minimized mark on screen; another app's
   menus; light.
+
+- The settings crate and the default look (step 71, 2026-12-10). Measured on
+  macOS 27.2.1 with Reduce Transparency off and, only in the probe, wallpaper
+  tinting off, focused or not: dark bar `#262626`, the line under it `#2e2e2e`
+  and window `#1e1e1e`; light `#ffffff`, `#e5e5e5` and `#ffffff`. In the box, in
+  dark, foot's bar and line and Fushi's window have those values; in light
+  Fushi's window does. macOS draws the line in the first row of the content;
+  here it is the last row of the bar, to cover no row of the app.
+  `dock.domain` with Fushi alone took Expansion out of the Dock. Known: the
+  Dock reads its file when it starts. The menu bar and the Dock have no solid
+  colour on macOS with this setting, so they keep the colour they had until
+  their blur is built. Not checked: a change of the key repeat, on a keyboard.
+
+- The menu bar with other toolkits (step 70, 2026-12-10), nested on llvmpipe
+  in the box of `vm.sh`: KCalc shows its name and its menus, and Quit from the
+  bar ends it; stopped with SIGSTOP it shows only its name, Fushi's menus come
+  within a second, and KCalc's return when it continues; Go to Folder keeps
+  Fushi's menus; with Fushi's File open while KCalc opens, the bar stays
+  Fushi's and the item chosen runs in Fushi. The audit of the bar against
+  macOS and `main`, with what is missing, is in
+  [docs/menubar-audit.md](docs/menubar-audit.md). Known: menus are filled only
+  when their app comes to the front; Electron hides its menu bar when the
+  Registrar exists and shows it nowhere. Not checked: Chromium, Firefox and
+  LibreOffice.
 
 - Server-side title bars (step 69, 2026-12-10), nested on llvmpipe in the box
   of `vm.sh` at scale 1 on BarrierKit `626e1fa4`: foot, KCalc, qt6ct, Mousepad and Galculator get the

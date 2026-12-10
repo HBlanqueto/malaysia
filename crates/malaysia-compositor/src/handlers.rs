@@ -143,6 +143,10 @@ impl XdgShellHandler for State {
         }
     }
 
+    fn parent_changed(&mut self, _surface: ToplevelSurface) {
+        self.send_menu();
+    }
+
     fn title_changed(&mut self, _surface: ToplevelSurface) {
         self.needs_redraw = true;
     }

@@ -1,3 +1,5 @@
+use std::iter::successors;
+
 use smithay::backend::input::InputTime;
 use smithay::desktop::Space;
 use smithay::reexports::wayland_protocols_wlr::foreign_toplevel::v1::server::zwlr_foreign_toplevel_handle_v1::{
@@ -15,7 +17,7 @@ use smithay::wayland::{Dispatch2, GlobalDispatch2};
 use crate::protocols::sibling;
 use crate::state::State;
 use crate::windows::frame::Window;
-use crate::windows::sheet::{main_window, sheet_parent};
+use crate::windows::sheet::sheet_parent;
 
 pub const VERSION: u32 = 1;
 
@@ -101,11 +103,11 @@ impl Follower {
 
 impl State {
     pub fn refresh_toplevels(&mut self) {
-        let active = self
-            .global_menu
-            .toplevel
-            .as_ref()
-            .and_then(|_| main_window(&self.desktops[self.current_desktop]));
+        let active = successors(self.global_menu.toplevel.clone(), |surface| {
+            sheet_parent(self.window_for_surface(surface)?)
+        })
+        .last()
+        .and_then(|surface| self.window_for_surface(&surface).cloned());
         for follower in &mut self.toplevel_followers {
             follower.listed.retain(|listed| {
                 let open = listed.window.alive();
@@ -124,7 +126,11 @@ impl State {
                         && sheet_parent(window).is_none()
                 });
             for window in windows {
-                follower.list(&self.display_handle, window, active == Some(window));
+                follower.list(
+                    &self.display_handle,
+                    window,
+                    active.as_ref() == Some(window),
+                );
             }
         }
     }

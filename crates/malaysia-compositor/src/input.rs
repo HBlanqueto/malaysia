@@ -27,8 +27,6 @@ use crate::workspaces::desktops::{Direction, send_changed_state};
 use crate::workspaces::full_screen::nth_desktop;
 use crate::workspaces::swipe::{self, Swipe};
 
-pub const REPEAT_DELAY: i32 = 200;
-pub const REPEAT_RATE: i32 = 25;
 const SWIPE_FINGERS: u32 = 3;
 const KEYCODE_1: u32 = 10;
 const KEYCODE_0: u32 = 19;

@@ -469,7 +469,7 @@ checksum = "e445576659fd04a57b44cbd00aa37aaa815ebefa0aa3cb677a6b5e63d883074f"
 [[package]]
 name = "bk"
 version = "0.1.0"
-source = "git+https://github.com/HBlanqueto/barrierkit?rev=626e1fa4fe31394e9975d239b81902c5c382c465#626e1fa4fe31394e9975d239b81902c5c382c465"
+source = "git+https://github.com/HBlanqueto/barrierkit?rev=2d777596c474adf620329a2d08cfd37e901d7fee#2d777596c474adf620329a2d08cfd37e901d7fee"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -859,7 +859,7 @@ dependencies = [
 [[package]]
 name = "ctappearance"
 version = "0.1.0"
-source = "git+https://github.com/HBlanqueto/barrierkit?rev=626e1fa4fe31394e9975d239b81902c5c382c465#626e1fa4fe31394e9975d239b81902c5c382c465"
+source = "git+https://github.com/HBlanqueto/barrierkit?rev=2d777596c474adf620329a2d08cfd37e901d7fee#2d777596c474adf620329a2d08cfd37e901d7fee"
 dependencies = [
  "ctdesign",
  "libc",
@@ -872,7 +872,7 @@ dependencies = [
 [[package]]
 name = "ctdesign"
 version = "0.1.0"
-source = "git+https://github.com/HBlanqueto/barrierkit?rev=626e1fa4fe31394e9975d239b81902c5c382c465#626e1fa4fe31394e9975d239b81902c5c382c465"
+source = "git+https://github.com/HBlanqueto/barrierkit?rev=2d777596c474adf620329a2d08cfd37e901d7fee#2d777596c474adf620329a2d08cfd37e901d7fee"
 dependencies = [
  "serde",
  "serde_json",
@@ -2041,7 +2041,7 @@ dependencies = [
 [[package]]
 name = "limitless"
 version = "0.1.0"
-source = "git+https://github.com/HBlanqueto/barrierkit?rev=626e1fa4fe31394e9975d239b81902c5c382c465#626e1fa4fe31394e9975d239b81902c5c382c465"
+source = "git+https://github.com/HBlanqueto/barrierkit?rev=2d777596c474adf620329a2d08cfd37e901d7fee#2d777596c474adf620329a2d08cfd37e901d7fee"
 dependencies = [
  "bitflags",
  "wayland-backend",
@@ -2104,11 +2104,22 @@ dependencies = [
  "ctappearance",
  "ctdesign",
  "limitless",
+ "malaysia-config",
  "smithay",
  "tracing",
  "tracing-subscriber",
  "wayland-client",
  "wayland-protocols-plasma",
+]
+
+[[package]]
+name = "malaysia-config"
+version = "0.1.0"
+dependencies = [
+ "ctappearance",
+ "serde",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
 ]
 
 [[package]]
@@ -2125,6 +2136,7 @@ dependencies = [
  "i18n-embed",
  "i18n-embed-fl",
  "limitless",
+ "malaysia-config",
  "rust-embed",
  "torin",
  "wayland-client",
