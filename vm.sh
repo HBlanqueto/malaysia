@@ -30,7 +30,9 @@ up() {
 	in_box sh -c "mkdir -p /root/.config/xdg-desktop-portal && printf '[preferred]\ndefault=gtk\n' >/root/.config/xdg-desktop-portal/portals.conf && xdg-user-dirs-update"
 	in_box sh -c "mkdir -p /root/.local/share/icons/Box /root/.config/gtk-3.0 /root/.config/gtk-4.0 && printf '[Icon Theme]\nName=Box\nInherits=Adwaita,AdwaitaLegacy,hicolor\nDirectories=\n' >/root/.local/share/icons/Box/index.theme && for gtk in 3.0 4.0; do printf '[Settings]\ngtk-icon-theme-name=Box\n' >/root/.config/gtk-\$gtk/settings.ini; done"
 	in_box sh -c "mkdir -p /etc/dbus-1 && grep -v /etc/dbus-1/session.conf $PROFILE/share/dbus-1/session.conf >/etc/dbus-1/session.conf"
-	in_box sh -c "mkdir -p /etc/fonts && echo '<fontconfig><dir>$PROFILE/share/fonts</dir><cachedir>/tmp/fontconfig</cachedir></fontconfig>' >/etc/fonts/fonts.conf"
+	in_box sh -c "command -v fc-match >/dev/null" || in_box nix profile install \
+		'nixpkgs#fontconfig^bin,out' nixpkgs#noto-fonts nixpkgs#noto-fonts-cjk-sans
+	in_box sh -c "mkdir -p /etc/fonts && echo '<fontconfig><dir>$PROFILE/share/fonts</dir><include>$PROFILE/etc/fonts/conf.d</include><cachedir>/tmp/fontconfig</cachedir></fontconfig>' >/etc/fonts/fonts.conf && fc-cache -f"
 	in_box pgrep -x sway >/dev/null || podman exec -d -e DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/0/bus \
 		-e WLR_BACKENDS=headless -e WLR_RENDERER=pixman -e WLR_LIBINPUT_NO_DEVICES=1 "$NAME" \
 		sh -c 'mkdir -p -m700 /run/user/0; exec sway >/tmp/sway.log 2>&1'

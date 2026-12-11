@@ -356,6 +356,12 @@ and the desktop portals, through `xdg-desktop-portal-gtk`, since malaysia has
 no portal backend yet. Its icon theme inherits Adwaita, then AdwaitaLegacy,
 whose full colour icons apps such as KCalc still name, then hicolor.
 
+Its fontconfig reads the standard rules of `conf.d`, so `monospace`, `sans-serif`
+and `serif` name real fonts (Noto), and the Noto and DejaVu fonts draw
+Greek, Hebrew, Georgian, Devanagari, Persian and Japanese. `up`
+rebuilds the font cache each time, since the Nix store gives every font folder
+the same date.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

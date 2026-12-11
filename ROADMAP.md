@@ -289,7 +289,8 @@ and snap, more than one display.
 On Linux the checks and `./dev.sh demo` (the nested session with a terminal)
 run on the host inside `nix develop`. On a Mac, `vm.sh` gives a Linux box: Nix,
 a virtual KMS display (`vkms`) for the direct backend and a headless desktop
-for the nested one. `./vm.sh shot file.png` captures the virtual display.
+for the nested one, with fontconfig's standard aliases and fonts for
+Greek, Hebrew, Georgian, Devanagari, Persian and Japanese. `./vm.sh shot file.png` captures the virtual display.
 
 With a device argument the compositor runs directly on that device. With no
 argument it runs nested when `WAYLAND_DISPLAY` is set.
