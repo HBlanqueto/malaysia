@@ -340,6 +340,7 @@ impl State {
         layers.arrange();
         layer.layer_surface().send_pending_configure();
         drop(layers);
+        self.keep_below_menu_bar();
         self.wallpaper_changed |= wallpaper;
         let keyboard = self.seat.get_keyboard().unwrap();
         if let Some(exclusive) = self.exclusive_layer()

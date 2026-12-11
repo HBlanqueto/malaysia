@@ -94,6 +94,7 @@ impl Winit {
                     for window in state.desktops.iter().flat_map(Space::elements) {
                         window.with_surfaces(prefer_scale);
                     }
+                    state.keep_below_menu_bar();
                     state.rearrange_expansion();
                     state.needs_redraw = true;
                 }

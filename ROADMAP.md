@@ -5,7 +5,7 @@ or one Smithay feature and one result that can be seen. A step is done when it
 passes `cargo fmt`, `cargo clippy -D warnings` and its run check, and is pushed
 to `the-culling-branch`.
 
-Last update: 2026-11-30.
+Last update: 2026-12-11.
 
 ## Where we are
 
@@ -131,6 +131,7 @@ scale of 5/3):
 | 73 | The Window menu of macOS on the menu bar, through `limitless_arrange_v1` on BarrierKit | Fill, Center, Move & Resize with its icons and Full Screen Tile join an app's Window menu, or make one; Zoom fills and returns | done |
 | 74 | The menu bar over a full screen Space is black with white text, as on macOS, in light and dark | the compositor sends `bar` to the shell's menu bar while the current Desktop is a full screen Space | done |
 | 75 | A full screen window with a server-side bar shows it under the menu bar when the bar comes down, and moves down with both | foot in full screen; the green button leaves full screen | done |
+| 76 | Nothing goes behind the menu bar, and a window pushed against the top edge opens Expansion | a window's top edge stops under the menu bar when it is dragged, placed or resized from the top, and when the bar or the display changes; held at the top edge of the display for 180 ms, the reveal delay of the full screen bar, it opens Expansion still held, to be dropped on a Desktop or "+"; the delay is not measured on macOS | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.

@@ -201,7 +201,10 @@ impl XdgShellHandler for State {
             let grab = WindowGrab {
                 start_data,
                 window,
-                drag: Drag::Move { initial_location },
+                drag: Drag::Move {
+                    initial_location,
+                    pinned_since: None,
+                },
             };
             let pointer = self.seat.get_pointer().unwrap();
             pointer.set_grab(self, grab, serial, Focus::Clear);

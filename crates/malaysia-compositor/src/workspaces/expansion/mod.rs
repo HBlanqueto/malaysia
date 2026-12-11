@@ -15,6 +15,7 @@ use crate::effects::{app_id, with_text};
 use crate::spring::{Motion, Spring};
 use crate::state::State;
 use crate::windows::frame::Window;
+use crate::windows::window_grab::{Drag, WindowGrab};
 use crate::workspaces::desktops::{Direction, move_window, send_changed_state};
 use crate::workspaces::full_screen::{full_screen_window, is_full_screen, waiting};
 use layout::{arrange, grid, preview};
@@ -648,6 +649,77 @@ impl State {
         self.move_pointer(pointer.current_location(), time);
     }
 
+    pub fn arm_carry(&mut self) -> Duration {
+        let armed = self.start_time.elapsed();
+        let delay = Duration::from_millis(u64::from(ctdesign::FULLSCREEN_BAR.reveal_delay_ms));
+        if let Err(error) =
+            self.loop_handle
+                .insert_source(Timer::from_duration(delay), move |_, _, state| {
+                    state.carry_if_pinned(armed);
+                    TimeoutAction::Drop
+                })
+        {
+            tracing::error!(%error, "carry timer failed");
+        }
+        armed
+    }
+
+    fn carry_if_pinned(&mut self, armed: Duration) {
+        let held = self
+            .seat
+            .get_pointer()
+            .unwrap()
+            .with_grab(|_, grab| {
+                grab.downcast_ref::<WindowGrab>()
+                    .filter(|grab| {
+                        matches!(grab.drag, Drag::Move { pinned_since: Some(at), .. } if at == armed)
+                    })
+                    .map(|grab| (grab.window.clone(), grab.start_data.location.y))
+            })
+            .flatten();
+        if let Some((window, start_y)) = held {
+            self.carry_into_expansion(window, start_y);
+        }
+    }
+
+    fn carry_into_expansion(&mut self, window: Window, start_y: f64) {
+        let Some(frame) = self.desktops[self.current_desktop].element_geometry(&window) else {
+            return;
+        };
+        let location = self.seat.get_pointer().unwrap().current_location();
+        self.open_expansion(None, InputTime::now());
+        self.expansion.pressed = true;
+        self.hold_in_expansion(window, location, frame.loc.to_f64(), 1.0, start_y);
+    }
+
+    fn hold_in_expansion(
+        &mut self,
+        window: Window,
+        location: Point<f64, Logical>,
+        top_left: Point<f64, Logical>,
+        factor: f64,
+        start_y: f64,
+    ) {
+        if self.expansion.app.is_none() && !self.expansion.strip.grown {
+            self.expansion.strip.grow(self.start_time.elapsed());
+            self.wake_desktops();
+            self.rearrange_expansion();
+        }
+        let start_scale = self
+            .expansion
+            .slot_of(&window)
+            .map_or(1.0, |slot| slot.loc.get().1);
+        let size = window.geometry().size.to_f64().upscale(factor);
+        let grip = location - top_left;
+        self.expansion.dragged = Some(Dragged {
+            window,
+            grip: Point::from((grip.x / size.w, grip.y / size.h)),
+            start_y,
+            start_scale,
+            split: None,
+        });
+    }
+
     fn on_strip(
         &self,
         location: Point<f64, Logical>,
@@ -686,24 +758,7 @@ impl State {
                 else {
                     return;
                 };
-                if self.expansion.app.is_none() && !self.expansion.strip.grown {
-                    self.expansion.strip.grow(self.start_time.elapsed());
-                    self.wake_desktops();
-                    self.rearrange_expansion();
-                }
-                let start_scale = self
-                    .expansion
-                    .slot_of(&window)
-                    .map_or(1.0, |slot| slot.loc.get().1);
-                let size = window.geometry().size.to_f64().upscale(factor);
-                let grip = location - top_left;
-                self.expansion.dragged = Some(Dragged {
-                    window,
-                    grip: Point::from((grip.x / size.w, grip.y / size.h)),
-                    start_y: location.y,
-                    start_scale,
-                    split: None,
-                });
+                self.hold_in_expansion(window, location, top_left, factor, location.y);
             }
             Some(Hit::Thumbnail(index)) => {
                 if let Some((point, output)) = self.on_strip(origin) {

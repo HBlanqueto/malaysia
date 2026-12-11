@@ -138,7 +138,10 @@ Directly on a display, Ctrl+Alt+Backspace quits and Ctrl+Alt+F1 to F12 switch
 to another VT. In both ways Ctrl+Left and Ctrl+Right slide between Desktops
 with macOS's spring, a black band of 64 between them. A window is dragged
 by its own title bar, and Ctrl+Left or Ctrl+Right while it is held takes it
-along to that Desktop.
+along to that Desktop. As on macOS, no window goes behind the menu bar: its
+top edge stops under it when it is dragged, placed or resized from the top.
+A window held against the top edge of the display opens Expansion, still
+held, to be dropped on a Desktop or on "+".
 The first window of a Desktop opens centred, a quarter of the free height
 above it; each next one opens 29 right and 29 down from the one in front,
 and a dialog opens over its parent. A new window is told the size of the

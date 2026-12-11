@@ -109,8 +109,10 @@ impl State {
         }
         self.focus_window(window, serial);
         if let Part::Edge(direction) = part {
-            let drag = Drag::resize_toward(window, direction);
-            self.grab_window(window.clone(), drag, button, serial);
+            if !is_full_screen(window) {
+                let drag = Drag::resize_toward(window, direction);
+                self.grab_window(window.clone(), drag, button, serial);
+            }
             return;
         }
         let location = self.seat.get_pointer().unwrap().current_location();
@@ -121,9 +123,15 @@ impl State {
             return;
         }
         self.last_press = Some((time, location));
+        if is_full_screen(window) {
+            return;
+        }
         if let Some(initial_location) = self.desktops[self.current_desktop].element_location(window)
         {
-            let drag = Drag::Move { initial_location };
+            let drag = Drag::Move {
+                initial_location,
+                pinned_since: None,
+            };
             self.grab_window(window.clone(), drag, button, serial);
         }
     }

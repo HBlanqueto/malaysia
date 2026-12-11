@@ -1,4 +1,5 @@
 use std::cell::Cell;
+use std::time::Duration;
 
 use smithay::input::pointer::{
     AxisFrame, ButtonEvent, Focus, GestureHoldBeginEvent, GestureHoldEndEvent,
@@ -32,6 +33,7 @@ pub struct WindowGrab {
 pub enum Drag {
     Move {
         initial_location: Point<i32, Logical>,
+        pinned_since: Option<Duration>,
     },
     Resize {
         direction: Point<i32, Logical>,
@@ -152,6 +154,12 @@ pub fn send_if_all_acked(toplevel: &ToplevelSurface) {
     }
 }
 
+fn room_above(data: &State, window: &Window) -> Option<i32> {
+    let top = data.work_area()?.loc.y;
+    let location = data.desktops[data.current_desktop].element_location(window)?;
+    Some(location.y + window.client_geometry().size.h - top)
+}
+
 fn resized_length(initial: i32, direction: i32, delta: i32, min: i32, max: i32) -> i32 {
     if direction == 0 {
         return initial;
@@ -170,12 +178,26 @@ impl PointerGrab<State> for WindowGrab {
     ) {
         handle.motion(data, None, event);
         match &mut self.drag {
-            Drag::Move { initial_location } => {
-                let location =
-                    initial_location.to_f64() + (event.location - self.start_data.location);
-                data.desktops[data.current_desktop]
-                    .relocate_element(&self.window, location.to_i32_round());
+            Drag::Move {
+                initial_location,
+                pinned_since,
+            } => {
+                let mut location = (initial_location.to_f64()
+                    + (event.location - self.start_data.location))
+                    .to_i32_round::<i32>();
+                if let Some(area) = data.work_area() {
+                    location.y = location.y.max(area.loc.y);
+                }
+                data.desktops[data.current_desktop].relocate_element(&self.window, location);
                 data.needs_redraw = true;
+                let pinned = data
+                    .output_geometry()
+                    .is_some_and(|output| event.location.y <= f64::from(output.loc.y));
+                if !pinned {
+                    *pinned_since = None;
+                } else if pinned_since.is_none() {
+                    *pinned_since = Some(data.arm_carry());
+                }
             }
             Drag::Resize {
                 direction,
@@ -183,7 +205,12 @@ impl PointerGrab<State> for WindowGrab {
                 size: requested,
             } => {
                 let toplevel = self.window.toplevel().unwrap();
-                let (min, max) = size_limits(&self.window);
+                let (min, mut max) = size_limits(&self.window);
+                if direction.y < 0
+                    && let Some(room) = room_above(data, &self.window)
+                {
+                    max.h = if max.h == 0 { room } else { max.h.min(room) };
+                }
                 let delta: Point<i32, Logical> =
                     (event.location - self.start_data.location).to_i32_round();
                 let size = Size::from((

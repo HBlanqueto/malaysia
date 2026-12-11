@@ -75,6 +75,31 @@ impl State {
             .and_then(|other| desktop.element_location(other));
         desktop.relocate_element(window, location(free, size, parent, previous));
     }
+
+    pub fn keep_below_menu_bar(&mut self) {
+        let Some(top) = self.work_area().map(|area| area.loc.y) else {
+            return;
+        };
+        let mut moved = false;
+        for desktop in &mut self.desktops {
+            loop {
+                let above = desktop.elements().find_map(|window| {
+                    let location = desktop.element_location(window)?;
+                    (location.y < top && !is_full_screen(window))
+                        .then(|| (window.clone(), location.x))
+                });
+                let Some((window, x)) = above else {
+                    break;
+                };
+                desktop.relocate_element(&window, (x, top));
+                moved = true;
+            }
+        }
+        if moved {
+            self.needs_redraw = true;
+            self.rearrange_expansion();
+        }
+    }
 }
 
 #[cfg(test)]
