@@ -23,10 +23,12 @@ pub struct Material {
     pub edge: Option<Edge>,
     pub halvings: usize,
     pub mix: [f32; 3],
+    pub fade: [f32; 4],
 }
 
 const HALVINGS: usize = 3;
 const UNMIXED: [f32; 3] = [1.0, 0.0, 0.0];
+const UNFADED: [f32; 4] = [0.0; 4];
 
 pub const DOCK: Material = Material {
     blur: MATERIAL.regular.blur,
@@ -39,6 +41,7 @@ pub const DOCK: Material = Material {
     edge: None,
     halvings: HALVINGS,
     mix: ctdesign::DOCK_REDUCED_MIX_DARK,
+    fade: UNFADED,
 };
 
 pub const STRIP: Material = Material {
@@ -52,6 +55,7 @@ pub const STRIP: Material = Material {
     edge: None,
     halvings: HALVINGS,
     mix: UNMIXED,
+    fade: UNFADED,
 };
 
 const SIDEBAR: [Material; 2] = [
@@ -71,6 +75,7 @@ const SIDEBAR: [Material; 2] = [
         }),
         halvings: HALVINGS,
         mix: UNMIXED,
+        fade: UNFADED,
     },
     Material {
         blur: ctdesign::MATERIAL_SIDEBAR_BLUR,
@@ -88,6 +93,7 @@ const SIDEBAR: [Material; 2] = [
         }),
         halvings: HALVINGS,
         mix: UNMIXED,
+        fade: UNFADED,
     },
 ];
 
@@ -112,6 +118,7 @@ const fn measured(
             edge: None,
             halvings: HALVINGS,
             mix: UNMIXED,
+            fade: UNFADED,
         },
         Material {
             blur,
@@ -124,6 +131,7 @@ const fn measured(
             edge: None,
             halvings: HALVINGS,
             mix: UNMIXED,
+            fade: UNFADED,
         },
     ]
 }
@@ -342,8 +350,20 @@ const fn pocket(scale: f32, offset: f32, reduced: Rgba) -> Material {
         edge: None,
         halvings: 1,
         mix: UNMIXED,
+        fade: UNFADED,
     }
 }
+
+pub const SOFT_POCKET: [Material; 2] = [
+    Material {
+        veil: Rgba::TRANSPARENT,
+        ..POCKET[0]
+    },
+    Material {
+        veil: Rgba::TRANSPARENT,
+        ..POCKET[1]
+    },
+];
 
 pub const POCKET: [Material; 2] = [
     pocket(

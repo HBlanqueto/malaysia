@@ -16,6 +16,7 @@ uniform vec2 frame_down;
 uniform vec2 frame_size;
 uniform float radius;
 uniform vec4 edge;
+uniform vec4 fade;
 uniform vec3 channel_mix;
 
 float shape_distance(vec2 position, vec2 size, float corner_radius);
@@ -27,6 +28,27 @@ float through(float distance) {
 void main() {
     vec2 inside = clamp(v_coords, 0.5 * texel, (valid - 0.5) * texel);
     vec3 color = texture2D(tex, inside).rgb;
+    vec2 cell = floor(frame_origin + v_coords.x * frame_across + v_coords.y * frame_down) + 0.5;
+    float from_edge = fade.y > 0.0 ? cell.y : (fade.x > 0.0 ? frame_size.y - cell.y : -1.0);
+    float hidden = from_edge < 0.0 ? 0.0 : fade.w * smoothstep(fade.z, fade.z + max(fade.x, fade.y), from_edge);
+    if (hidden > 0.0) {
+        vec2 unit = vec2(valid.x * texel.x / frame_size.x, valid.y * texel.y / frame_size.y);
+        vec3 weights = vec3(0.2126, 0.7152, 0.0722);
+        vec3 darkest = color;
+        vec3 lightest = color;
+        float mean = 0.0;
+        for (int i = 0; i < 12; i++) {
+            float angle = float(i) * 0.5236;
+            vec2 at = inside + 12.0 * vec2(cos(angle), sin(angle)) * unit;
+            vec3 near = texture2D(tex, clamp(at, 0.5 * texel, (valid - 0.5) * texel)).rgb;
+            float level = dot(near, weights);
+            darkest = level < dot(darkest, weights) ? near : darkest;
+            lightest = level > dot(lightest, weights) ? near : lightest;
+            mean += level;
+        }
+        vec3 ground = mean / 12.0 < 0.5 ? darkest : lightest;
+        color = mix(color, ground, hidden);
+    }
     color = clamp(channel_mix.x * color + channel_mix.y * dot(color, vec3(1.0)) + channel_mix.z, 0.0, 1.0);
     float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
     color = clamp(luma + saturation * (color - luma), 0.0, 1.0);
@@ -35,5 +57,6 @@ void main() {
     float thinned = through(position.x) + through(position.y) + through(far_side.x) + through(far_side.y);
     float opacity = clamp(veil.a - thinned, 0.0, veil.a);
     color = max(min(veil.rgb * (opacity / max(veil.a, 0.0001)) + color * (1.0 - opacity), cap), floor_level);
-    gl_FragColor = vec4(color, 1.0) * clamp(shape_distance(position, frame_size, radius) + 0.5, 0.0, 1.0);
+    float faded = min(fade.x > 0.0 ? clamp(position.y / fade.x, 0.0, 1.0) : 1.0, fade.y > 0.0 ? clamp(far_side.y / fade.y, 0.0, 1.0) : 1.0);
+    gl_FragColor = vec4(color, 1.0) * clamp(shape_distance(position, frame_size, radius) + 0.5, 0.0, 1.0) * faded;
 }

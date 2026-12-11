@@ -65,6 +65,7 @@ pub fn committed(states: &SurfaceData) -> EffectState {
 pub struct ScrollEdgeState {
     pub edge: Option<Edge>,
     pub depth: i32,
+    pub soft: bool,
     pub commit: CommitCounter,
 }
 
@@ -74,7 +75,7 @@ impl Cacheable for ScrollEdgeState {
     }
 
     fn merge_into(self, into: &mut Self, _dh: &DisplayHandle) {
-        if (self.edge, self.depth) != (into.edge, into.depth) {
+        if (self.edge, self.depth, self.soft) != (into.edge, into.depth, into.soft) {
             *into = ScrollEdgeState {
                 commit: into.commit,
                 ..self
@@ -226,6 +227,10 @@ impl Dispatch2<LimitlessScrollEdgeEffectV1, State> for EffectSurface {
         self.edit(|pending: &mut ScrollEdgeState| match request {
             limitless_scroll_edge_effect_v1::Request::SetEdge { edge } => {
                 pending.edge = edge.into_result().ok();
+            }
+            limitless_scroll_edge_effect_v1::Request::SetStyle { style } => {
+                pending.soft =
+                    style.into_result().ok() == Some(limitless_scroll_edge_effect_v1::Style::Soft);
             }
             limitless_scroll_edge_effect_v1::Request::SetDepth { depth } => {
                 pending.depth = i32::try_from(depth).unwrap_or(i32::MAX);

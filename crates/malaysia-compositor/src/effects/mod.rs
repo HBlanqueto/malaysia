@@ -259,6 +259,19 @@ fn stepped(length: i32) -> i32 {
     (length + CAPACITY_STEP - 1) / CAPACITY_STEP * CAPACITY_STEP
 }
 
+fn soft_fade(edge: Edge) -> [f32; 4] {
+    let metrics = ctdesign::SCROLL_EDGE;
+    let length = (metrics.pocket_ramp + metrics.pocket_overrun) as f32;
+    let veil = [
+        metrics.pocket_veil_start as f32,
+        metrics.compositor_veil as f32,
+    ];
+    match edge {
+        Edge::Bottom => [length, 0.0, veil[0], veil[1]],
+        _ => [0.0, length, veil[0], veil[1]],
+    }
+}
+
 fn strip(edge: Edge, depth: i32, size: Size<i32, Logical>) -> Rectangle<i32, Logical> {
     let (down, across) = (depth.min(size.h), depth.min(size.w));
     match edge {
@@ -798,11 +811,21 @@ impl Effects {
         );
         let size = surface.size.to_f64().to_logical(scale).to_i32_round();
         let strips = strip_edge.map(|edge| {
-            let rect = strip(edge, scroll_edge.depth, size);
+            let overrun = match scroll_edge.soft && !self.transparency_reduced {
+                true => ctdesign::SCROLL_EDGE.pocket_overrun as i32,
+                false => 0,
+            };
+            let rect = strip(edge, scroll_edge.depth + overrun, size);
             (
                 rect,
                 &regions.scroll_edge,
-                Some(blur::POCKET[usize::from(self.dark)]),
+                Some(match scroll_edge.soft {
+                    true => blur::Material {
+                        fade: soft_fade(edge),
+                        ..blur::SOFT_POCKET[usize::from(self.dark)]
+                    },
+                    false => blur::POCKET[usize::from(self.dark)],
+                }),
                 0,
                 cut.expansion == 1.0,
                 None,
@@ -932,6 +955,14 @@ mod tests {
             assert_eq!(strip(edge, 52, size), expected);
         }
         assert_eq!(strip(Edge::Bottom, 500, size), Rectangle::from_size(size));
+    }
+
+    #[test]
+    fn a_soft_edge_fades_toward_the_content_it_overhangs() {
+        let [top_from_top, top_from_bottom, ..] = soft_fade(Edge::Top);
+        let [bottom_from_top, bottom_from_bottom, ..] = soft_fade(Edge::Bottom);
+        assert!(top_from_top == 0.0 && top_from_bottom > 0.0);
+        assert!(bottom_from_top > 0.0 && bottom_from_bottom == 0.0);
     }
 
     #[test]
