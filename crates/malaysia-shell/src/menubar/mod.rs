@@ -39,6 +39,7 @@ pub fn run() -> Result<(), RunError> {
         size: (0, MENUBAR_HEIGHT as u32),
         exclusive_zone: MENUBAR_HEIGHT,
         keyboard: KeyboardInteractivity::OnDemand,
+        plate: None,
     };
     layer::run(strip, |followed, strip| {
         AppComponent::new(Bar(followed, strip.arrange))

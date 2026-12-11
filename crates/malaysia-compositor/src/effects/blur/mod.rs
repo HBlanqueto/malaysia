@@ -18,7 +18,7 @@ use super::Shape;
 pub mod glass;
 mod material;
 
-pub use material::{Material, POCKET, STRIP, material};
+pub use material::{DOCK, Material, POCKET, STRIP, material};
 
 #[derive(Clone)]
 pub struct Programs {
@@ -60,6 +60,7 @@ pub fn compile(renderer: &mut GlesRenderer) -> Result<Option<Programs>, GlesErro
                 UniformName::new("curve", UniformType::_4f),
                 UniformName::new("rise", UniformType::_1f),
                 UniformName::new("edge", UniformType::_4f),
+                UniformName::new("channel_mix", UniformType::_3f),
                 UniformName::new("arrow", UniformType::_4f),
                 UniformName::new("arrow_slope", UniformType::_1f),
                 UniformName::new("arrow_edge", UniformType::_1f),
@@ -402,6 +403,7 @@ impl RenderElement<GlesRenderer> for Backdrop {
                 Uniform::new("curve", self.shape.curve.bezier),
                 Uniform::new("rise", self.shape.curve.rise),
                 Uniform::new("edge", edge),
+                Uniform::new("channel_mix", material.mix),
                 Uniform::new("arrow", self.shape.arrow.uniform()),
                 Uniform::new("arrow_slope", self.shape.arrow.slope),
                 Uniform::new("arrow_edge", self.shape.arrow.edge),

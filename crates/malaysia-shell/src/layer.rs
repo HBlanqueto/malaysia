@@ -6,6 +6,8 @@ use bk::platform::RunError;
 use freya_core::integration::AppComponent;
 use freya_core::prelude::State;
 use limitless::client::arrange::limitless_arrange_v1::limitless_arrange_v1::LimitlessArrangeV1;
+use limitless::client::effects::limitless_effects_v1::limitless_effects_v1::LimitlessEffectsV1;
+use limitless::client::effects::limitless_effects_v1::limitless_visual_effect_v1::LimitlessVisualEffectV1;
 use limitless::client::focus::limitless_focus_v1::limitless_focus_manager_v1::LimitlessFocusManagerV1;
 use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::protocol::wl_surface::WlSurface;
@@ -35,6 +37,7 @@ pub struct Strip {
     pub size: (u32, u32),
     pub exclusive_zone: i32,
     pub keyboard: KeyboardInteractivity,
+    pub plate: Option<(u32, u32)>,
 }
 
 #[derive(Clone, PartialEq)]
@@ -43,11 +46,16 @@ pub struct StripHandle {
     pub arrange: Option<LimitlessArrangeV1>,
     layer: ZwlrLayerSurfaceV1,
     surface: WlSurface,
+    plate: Option<(LimitlessVisualEffectV1, u32, u32)>,
 }
 
 impl StripHandle {
     pub fn resize(&self, (width, height): (u32, u32)) {
         self.layer.set_size(width, height);
+        if let Some((plate, radius, plate_height)) = &self.plate {
+            let rect = [0, 0, width as i32, *plate_height as i32];
+            plate.set_shape(*radius, rect.map(i32::to_ne_bytes).concat());
+        }
         self.surface.commit();
     }
 }
@@ -106,13 +114,22 @@ pub fn run(
     if let Ok(focus) = globals.bind::<LimitlessFocusManagerV1, _, _>(&qh, 6..=6, ()) {
         focus.get_focus_surface(&surface, &qh, Shell);
     }
-    surface.commit();
+    let plate = strip.plate.and_then(|(radius, height)| {
+        let effects: LimitlessEffectsV1 = globals.bind(&qh, 1..=2, ()).ok()?;
+        Some((
+            effects.create_visual_effect(&surface, &qh, ()),
+            radius,
+            height,
+        ))
+    });
     let handle = StripHandle {
         seat,
         arrange: globals.bind(&qh, 1..=1, Shell).ok(),
         layer: layer.clone(),
         surface: surface.clone(),
+        plate,
     };
+    handle.resize(strip.size);
     let app = AppInstance::new(
         &rt.host(),
         surface.id(),

@@ -121,6 +121,9 @@ pub fn push_shell(
                 alpha,
                 Kind::Unspecified,
             ));
+            if is_dock(surface) {
+                effects.push_dock(surface, location, scale, frame);
+            }
         }
     }
 }

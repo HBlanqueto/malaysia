@@ -190,6 +190,8 @@ struct Cut {
     arrow: Option<(Rectangle<i32, Logical>, Arrow)>,
 }
 
+struct DockPlate(Id);
+
 fn drawn(data: &UserDataMap, look: Look) -> RefMut<'_, Drawn> {
     let mut drawn = data
         .get_or_insert(|| {
@@ -547,6 +549,43 @@ impl Effects {
             scale,
             frame,
         );
+    }
+
+    pub fn push_dock(
+        &self,
+        layer: &LayerSurface,
+        location: Point<i32, Physical>,
+        scale: f64,
+        frame: &mut Vec<Element>,
+    ) {
+        let Some(programs) = self
+            .blur
+            .as_ref()
+            .filter(|_| self.dark && self.transparency_reduced)
+        else {
+            return;
+        };
+        with_states(layer.wl_surface(), |states| {
+            let effect = effects::committed(states);
+            let area = placed(effect.rects[0], location, location, scale, 1.0);
+            if area.is_empty() {
+                return;
+            }
+            frame.push(Element::Backdrop(Backdrop {
+                id: states
+                    .data_map
+                    .get_or_insert(|| DockPlate(Id::new()))
+                    .0
+                    .clone(),
+                commit: effect.commit,
+                area,
+                capacity: Size::from((stepped(area.size.w), stepped(area.size.h))),
+                shape: self.shape(area, effect.radius as f32 * scale as f32),
+                material: blur::DOCK,
+                scale,
+                programs: programs.clone(),
+            }));
+        });
     }
 
     fn push_popups(

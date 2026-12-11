@@ -37,6 +37,7 @@ pub fn run() -> Result<(), RunError> {
         size: size(kept.len()),
         exclusive_zone: (HEIGHT + EDGE_GAP) as i32,
         keyboard: KeyboardInteractivity::None,
+        plate: Some((RADIUS as u32, HEIGHT as u32)),
     };
     layer::run(strip, |Followed { toplevels, .. }, strip| {
         AppComponent::new(Dock {

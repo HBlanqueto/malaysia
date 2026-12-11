@@ -182,8 +182,9 @@ The compositor reads its appearance from
 change applies at once. With no file the look is macOS's with Reduce
 Transparency on and wallpaper tinting off: light, neutral solid windows,
 sidebars and menu bar, blue accent and red, yellow and green buttons; the
-Dock is near black in dark and a white veil over the wallpaper in light, as
-macOS draws it. Until the Settings app returns it is edited by hand:
+Dock is near black in dark, with some of the colour behind it, which the
+compositor draws from its blurred backdrop, and a white veil over the
+wallpaper in light, as macOS draws it. Until the Settings app returns it is edited by hand:
 
 ```toml
 color_scheme = "dark"    # light, dark or dark_tint

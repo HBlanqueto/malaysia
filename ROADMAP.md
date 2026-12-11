@@ -888,9 +888,18 @@ screenshots to `dir`). What only real hardware can prove is marked here as
   over red); the light Dock is a white veil, #757575, #b1b1b1 and #ededed over
   black, gray and white, that is #dddddd at 53 %. In the box the menu bar has
   those values, the dark Dock is #050505 and the light one #818184 over the
-  dark wallpaper, where macOS would give #818181. Known: the dark Dock takes
-  no colour from what is behind it; dark tint borrows dark's values, not
-  measured.
+  dark wallpaper, where macOS would give #818181. Known: dark tint borrows
+  dark's values, not measured.
+  Verified 2026-12-10 in the box over solid wallpapers: the shell's Dock
+  declares its plate through `limitless_effects_v1`, and the compositor
+  draws it in dark under the switch from its blurred backdrop with
+  `DOCK_REDUCED_MIX_DARK` (out = 0.41 c - 0.147 (R + G + B) + 10): #0a0a0a,
+  #060606 and #020202 over black, gray and white, #340000 over #dc2828 and
+  #000031 over #2846dc, where macOS gives #0a, #05, #02, #4d0000 and
+  #00054f; the fit keeps less of a saturated ground than macOS. Light and
+  the switch off are unchanged (#8796db over blue in light). Known: no rim
+  or shadow; whether macOS blurs under the plate is not measured; the plate
+  does not fade with the Dock when Expansion opens.
 
 - The settings crate and the default look (step 71, 2026-12-10). Measured on
   macOS 27.2.1 with Reduce Transparency off and, only in the probe, wallpaper

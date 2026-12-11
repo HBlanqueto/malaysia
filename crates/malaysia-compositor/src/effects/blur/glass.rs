@@ -43,6 +43,20 @@ const TOOLBAR_GROUP: [([f32; 2], [f32; 4]); 2] = [
 
 static TOOLBAR_GROUP_RIM: LazyLock<GlassRim> = LazyLock::new(GlassRim::toolbar_group_dark);
 
+static REDUCED_TOOLBAR_GROUP_RIM: LazyLock<GlassRim> =
+    LazyLock::new(GlassRim::toolbar_group_reduced_dark);
+
+const REDUCED_TOOLBAR_GROUP: [(Rgba, Rgba); 2] = [
+    (
+        ctdesign::GLASS_TOOLGROUP_REDUCED_LIGHT,
+        ctdesign::GLASS_TOOLGROUP_REDUCED_OUTLINE_LIGHT,
+    ),
+    (
+        ctdesign::GLASS_TOOLGROUP_REDUCED_DARK,
+        ctdesign::GLASS_TOOLGROUP_REDUCED_OUTLINE_DARK,
+    ),
+];
+
 const UNLIT_RIM: GlassRim = GlassRim {
     angle_1: [0.0; 12],
     angle_2: [0.0; 12],
@@ -182,6 +196,8 @@ pub fn look(
 ) -> Look {
     let set = set(style, dark);
     let placed = place == Some(Place::ToolbarGroup) && dark && !solid;
+    let reduced_group = place == Some(Place::ToolbarGroup) && solid;
+    let (reduced_fill_color, reduced_outline) = REDUCED_TOOLBAR_GROUP[usize::from(dark)];
     let ([gain, offset], outline) = TOOLBAR_GROUP[usize::from(main)];
     let adapted = if main { set.active } else { set.inactive }.adapted(&set.scale, shorter);
     let [amount, height] = adapted.refraction;
@@ -197,7 +213,9 @@ pub fn look(
             decayed,
         ]
     };
-    let (face, fill) = if solid {
+    let (face, fill) = if reduced_group {
+        ([0.0, 0.0, 1.0, 1.0], reduced_fill_color)
+    } else if solid {
         ([0.0, 0.0, 1.0, 1.0], reduced_fill(&set, dark))
     } else if placed {
         ([offset + gain, offset, 1.0, 1.0], Rgba::TRANSPARENT)
@@ -231,11 +249,15 @@ pub fn look(
         adapted.tone_delta
     };
     let rim_levels = match (placed, main) {
+        _ if reduced_group && dark => &REDUCED_TOOLBAR_GROUP_RIM,
+        _ if reduced_group => &UNLIT_RIM,
         (false, _) => &set.rim,
         (true, true) => &TOOLBAR_GROUP_RIM,
         (true, false) => &UNLIT_RIM,
     };
-    let outline = if placed {
+    let outline = if reduced_group {
+        [-1.0, reduced_outline.r, -1.0, reduced_outline.r]
+    } else if placed {
         [outline[0] - 1.0, outline[1], outline[2] - 1.0, outline[3]]
     } else {
         [0.0; 4]
@@ -515,6 +537,24 @@ mod tests {
                 let shown = channel.clamp(0.0, 1.0) * 255.0;
                 assert!((shown - level).abs() <= 1.0, "{shown} against {level}");
             }
+        }
+    }
+
+    #[test]
+    fn a_reduced_toolbar_group_is_25_with_an_outline_of_18_dark_and_255_with_218_light() {
+        for (dark, fill, outline) in [(true, 25.0, 18.0), (false, 255.0, 218.0)] {
+            let packed = look(
+                Style::Regular,
+                dark,
+                true,
+                true,
+                36.0,
+                Some(Place::ToolbarGroup),
+            );
+            assert!((packed[2][0] * 255.0 - fill).abs() < 0.5);
+            assert_eq!(packed[2][3], 1.0);
+            assert!((packed[BLUR + 1][1] * 255.0 - outline).abs() < 0.5);
+            assert_eq!(packed[BLUR + 1][0], -1.0);
         }
     }
 

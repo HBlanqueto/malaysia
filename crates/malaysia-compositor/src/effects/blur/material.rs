@@ -22,9 +22,24 @@ pub struct Material {
     pub reduced: Rgba,
     pub edge: Option<Edge>,
     pub halvings: usize,
+    pub mix: [f32; 3],
 }
 
 const HALVINGS: usize = 3;
+const UNMIXED: [f32; 3] = [1.0, 0.0, 0.0];
+
+pub const DOCK: Material = Material {
+    blur: MATERIAL.regular.blur,
+    saturation: 1.0,
+    veil: Rgba::TRANSPARENT,
+    cap: 1.0,
+    floor: 0.0,
+    solid: Rgba::TRANSPARENT,
+    reduced: Rgba::TRANSPARENT,
+    edge: None,
+    halvings: HALVINGS,
+    mix: ctdesign::DOCK_REDUCED_MIX_DARK,
+};
 
 pub const STRIP: Material = Material {
     blur: ctdesign::SPACES_STRIP_BLUR,
@@ -36,6 +51,7 @@ pub const STRIP: Material = Material {
     reduced: ctdesign::SPACES_STRIP_TINT,
     edge: None,
     halvings: HALVINGS,
+    mix: UNMIXED,
 };
 
 const SIDEBAR: [Material; 2] = [
@@ -54,6 +70,7 @@ const SIDEBAR: [Material; 2] = [
             far_reach: ctdesign::MATERIAL_SIDEBAR_EDGE_FAR_REACH,
         }),
         halvings: HALVINGS,
+        mix: UNMIXED,
     },
     Material {
         blur: ctdesign::MATERIAL_SIDEBAR_BLUR,
@@ -70,6 +87,7 @@ const SIDEBAR: [Material; 2] = [
             far_reach: ctdesign::MATERIAL_SIDEBAR_EDGE_FAR_REACH,
         }),
         halvings: HALVINGS,
+        mix: UNMIXED,
     },
 ];
 
@@ -93,6 +111,7 @@ const fn measured(
             reduced: reduced[0],
             edge: None,
             halvings: HALVINGS,
+            mix: UNMIXED,
         },
         Material {
             blur,
@@ -104,6 +123,7 @@ const fn measured(
             reduced: reduced[1],
             edge: None,
             halvings: HALVINGS,
+            mix: UNMIXED,
         },
     ]
 }
@@ -139,7 +159,7 @@ const MENU: [Material; 2] = measured(
     ],
     [
         ctdesign::MATERIAL_MENU_REDUCED_LIGHT,
-        ctdesign::MATERIAL_MENU_REDUCED_DARK,
+        ctdesign::MENU_DARK_OPAQUE.bg,
     ],
 );
 
@@ -321,6 +341,7 @@ const fn pocket(scale: f32, offset: f32, reduced: Rgba) -> Material {
         reduced,
         edge: None,
         halvings: 1,
+        mix: UNMIXED,
     }
 }
 
