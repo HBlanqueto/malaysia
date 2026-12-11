@@ -171,7 +171,8 @@ Then:
 3. Hotplug and several displays.
 4. What a laptop needs: display power and idle, touchpad settings such as
    tap-to-click.
-5. The rest of window management, the shell and the apps.
+5. The rest of window management, the shell and the apps, with the first
+   system-service proxy, as the `cursetools` row of the «Design» says.
 
 Proposed on 2026-11-26 and built: full screen as a Space of its own and
 Split View (steps A, B, G, J and K of the same file).
@@ -179,10 +180,11 @@ Split View (steps A, B, G, J and K of the same file).
 ## How the desktop is put together
 
 The decisions and the new dependencies are in the «Design» section of
-[README.md](README.md). None of it is built yet.
+[README.md](README.md). Only the process model and the menu bar's use of
+`zbus` are built.
 
 Layout, decided on 2026-11-30: `crates/` holds one crate per program
-(`malaysia-compositor`, `malaysia-wallpaper`, later `malaysia-shell` with a
+(`malaysia-compositor`, `malaysia-wallpaper`, `malaysia-shell` with a
 folder per component), and inside the compositor each area has a folder of
 its own, not loose files: `backend/` (DRM, winit, the scale), `config/`
 (what Settings may change while it runs; today the appearance), `effects/`

@@ -58,26 +58,37 @@ directly on a real display it has not run yet.
 ## Design
 
 How the desktop is put together was decided on 2026-11-25, after reading how
-GNOME, Plasma, COSMIC, niri, Hyprland and macOS do the same. None of it is
-built yet; the roadmap says when each part comes.
+GNOME, Plasma, COSMIC, niri, Hyprland and macOS do the same; the system
+services were decided on 2026-12-10, after reading GNOME, KDE, XFCE, COSMIC
+and niri. Only the process model and the menu bar's use of `zbus` are built;
+the roadmap says when each part comes.
 
 | Part | Decision |
 |---|---|
 | Model | Separate processes. The compositor keeps capture, the lock protocol and the keyboard; the shell is a set of client processes, one per component. |
-| System bus | D-Bus through `zbus`, for logind, localed, NetworkManager, BlueZ and UPower. |
-| Start | systemd user units. The compositor is one unit; each shell component is started on demand by its D-Bus name. |
-| Wi-Fi and Bluetooth | The menu bar calls NetworkManager and BlueZ directly through `zbus`. No crate per service and no daemon of our own in between. |
-| Portal | Our own, from the start. Its picker is the permission to capture. Until it exists, sandboxed apps cannot capture or share the screen. |
-| Screenshots | The compositor serves `ext-image-copy-capture`, checked with `grim`. A component of the shell comes later. |
-| Lock screen | Our own client from the start: the `lock` component on `ext-session-lock`, with PAM. The compositor never draws the lock. |
+| System services | None is rewritten. NetworkManager, BlueZ, UPower, power-profiles-daemon, logind, localed and accountsservice are called through hand-written `zbus` proxies. No daemon of our own in between. |
+| `cursetools` | The proxies and agents are a module of the crate that first uses them, and become the crate `cursetools`, with a feature per service, when a second crate needs them. Each function takes a `zbus::Connection` and never opens one. |
+| Start | systemd user units. The compositor is one unit; most shell components are started on demand by their D-Bus name. `auth` and `lock` start with `graphical-session.target` and are restarted when they fail. |
+| Agents | The `auth` component is the polkit agent (through `polkit-agent-helper-1`, by socket or the setuid binary), the NetworkManager secret agent, the BlueZ agent and the keyring prompter. It registers itself, so it cannot be D-Bus activated. |
+| Notifications | The `notifications` component is our own `org.freedesktop.Notifications` server (spec 1.3), D-Bus activated. |
+| Secrets | `oo7-daemon` with `pam_oo7`; `gnome-keyring` with the same prompter is the fallback. |
+| Audio | The `pipewire` crate; `libpulse` through `pipewire-pulse` is the fallback. |
+| Portal | Our own, from the start. Its picker is the permission to capture. Until it exists, sandboxed apps cannot capture or share the screen. Screen sharing sends dmabufs with the cursor as metadata and the damage. |
+| Screenshots | The compositor serves only `ext-image-copy-capture`, checked with `grim`. A component of the shell comes later. |
+| Lock screen | Our own client from the start: the `lock` component on `ext-session-lock`, with PAM and the fingerprint in a second thread. If `lock` dies the screen stays locked. The compositor never draws the lock. |
 | Clipboard | The compositor serves data control. The history lives in the launcher and is off by default. |
+| Privileged protocols | Data control, image capture and output management are hidden from clients that come through the security context, such as Flatpak. |
+| X11 apps | `xwayland-satellite`. Smithay's X11 window manager is not used. |
+| Displays | Output management written by hand. Night light through the display's gamma table; a colour matrix or a shader only where there is none. |
+| Idle | `ext-idle-notify` and idle inhibit, logind's idle hint, and `org.freedesktop.ScreenSaver` for browsers. |
 | Keyboard | The compositor applies the xkb layout and reads the default from localed. The menu bar shows the layout and asks for the change. Input methods are outside programs that use the standard protocol. |
 | Language | Inherited from the system at login. A language per app is a variable set when the app is started, added when it is needed. |
 | Settings | One process owns the settings files and announces each change on D-Bus. The compositor and the shell only listen. |
 
-New dependencies, each added in the step that first needs it: `zbus`,
-`pipewire` (screen sharing) and `pam-client` (unlocking). The Wayland
-protocols named above are already in Smithay at the pinned rev.
+New dependencies, each added in the step that first needs it: `pipewire`
+(audio and screen sharing) and `pam-client` (unlocking). `zbus` is already
+in the shell. The Wayland protocols named above are in Smithay at the pinned
+rev, except output management.
 
 ## Build
 
