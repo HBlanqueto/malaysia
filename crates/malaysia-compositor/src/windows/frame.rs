@@ -3,12 +3,14 @@ use std::ops::Deref;
 
 use ctappearance::traffic::{TrafficPointer, button_rect};
 use ctdesign::{ButtonKind, TITLEBAR, WINDOW_RESIZE};
+use smithay::backend::renderer::utils::with_renderer_surface_state;
 use smithay::desktop::space::SpaceElement;
 use smithay::desktop::{self, WindowSurfaceType};
 use smithay::output::Output;
 use smithay::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State as ToplevelState;
 use smithay::reexports::wayland_server::DisplayHandle;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{FrameExtents, IsAlive, Logical, Point, Rectangle, Size};
 use smithay::wayland::compositor::{Cacheable, with_states};
 use smithay::wayland::shell::xdg::ToplevelSurface;
@@ -17,6 +19,10 @@ use super::sheet::sheet_parent;
 use super::tiling::size_limits;
 
 pub const BAR: i32 = TITLEBAR.thickness as i32;
+
+pub fn shown(surface: &WlSurface) -> bool {
+    with_renderer_surface_state(surface, |state| state.buffer().is_some()).unwrap_or(false)
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Window(desktop::Window);

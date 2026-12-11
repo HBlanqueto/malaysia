@@ -219,6 +219,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         cursor_status: CursorImageStatus::default_named(),
         dnd_icon: None,
         frame_elements: Vec::new(),
+        closing: Vec::new(),
         wallpaper_sample: None,
         wallpaper_changed: false,
         global_menu: GlobalMenu::default(),

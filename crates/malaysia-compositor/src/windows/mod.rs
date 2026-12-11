@@ -1,3 +1,4 @@
+pub mod closing;
 pub mod frame;
 pub mod placement;
 pub mod popover;

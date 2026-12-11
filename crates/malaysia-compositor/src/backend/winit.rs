@@ -127,6 +127,10 @@ impl Winit {
         self.backend.renderer()
     }
 
+    pub fn renderer_and_effects(&mut self) -> (&mut GlesRenderer, &Effects) {
+        (self.backend.renderer(), &self.effects)
+    }
+
     pub fn show_cursor(&self, cursor: &CursorImageStatus) {
         let icon = match cursor {
             CursorImageStatus::Named(icon) => *icon,

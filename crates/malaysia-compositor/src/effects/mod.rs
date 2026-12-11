@@ -43,9 +43,9 @@ pub use shadow::Shadow;
 use crate::protocols::effects::{self, MAX_RECTS};
 use crate::protocols::window_style::{self, corner_radius};
 use crate::state::Element;
-use crate::windows::frame::Window;
+use crate::windows::frame::{Window, shown};
 use crate::windows::popover::appearing;
-use crate::windows::sheet::sheet_parent;
+use crate::windows::sheet::{panel_effect, presenting, sheet_parent};
 use bar::Bar;
 use corner::Curve;
 use label::Labels;
@@ -413,20 +413,18 @@ impl Effects {
             return;
         }
         let surface = window.toplevel().unwrap().wl_surface();
+        if !shown(surface) {
+            return;
+        }
+        let (opacity, lift) = presenting(window).unwrap_or((1.0, 0.0));
+        let desktop_offset = desktop_offset - Point::from((0, (lift * scale).round() as i32));
         let location = (geometry.loc - window.geometry().loc).to_physical_precise_round(scale)
             + desktop_offset;
         let mut bounds: Rectangle<i32, Physical> = geometry.to_physical_precise_round(scale);
         bounds.loc += desktop_offset;
         bounds.size = bounds.size.to_f64().upscale(expansion).to_i32_round();
         let sheet = sheet_parent(window).is_some();
-        let panel = sheet
-            .then(|| with_states(surface, effects::committed))
-            .filter(|panel| {
-                matches!(
-                    panel.kind,
-                    Some(effects::Kind::Material(Wire::Sheet | Wire::Alert))
-                ) && panel.rects.contains(&window.geometry())
-            });
+        let panel = sheet.then(|| panel_effect(window)).flatten();
         let radius = match (square, panel) {
             (true, _) => 0.0,
             (false, Some(panel)) => panel.radius as f32,
@@ -454,12 +452,12 @@ impl Effects {
                 arrow: Arrow::default(),
             },
         );
-        let blurred = main && expansion == 1.0;
+        let blurred = main && expansion == 1.0 && opacity == 1.0;
         let base = Cut {
             window: None,
             expansion: 1.0,
             grown_from: None,
-            opacity: 1.0,
+            opacity,
             blurred,
             main,
             commit: drawn.commit,
@@ -499,20 +497,22 @@ impl Effects {
             )));
         }
         if !square {
-            frame.push(Element::Lines(Lines::new(
+            let mut lines = Lines::new(
                 drawn.lines.clone(),
                 drawn.commit,
                 shape,
                 width,
                 Lining::plain(outline, inner_line),
                 self.lines.clone(),
-            )));
+            );
+            lines.opacity = opacity;
+            frame.push(Element::Lines(lines));
         }
         let cut = Cut {
             window: Some(shape),
             expansion,
             grown_from: None,
-            opacity: 1.0,
+            opacity,
             blurred,
             main,
             commit: drawn.commit,
@@ -524,7 +524,7 @@ impl Effects {
             return;
         }
         let shadow_scale = scale * expansion;
-        frame.push(Element::Shadow(Shadow::new(
+        let mut shadow = Shadow::new(
             drawn.shadow.clone(),
             drawn.commit,
             shape,
@@ -532,7 +532,9 @@ impl Effects {
             shadow::scaled(window_shadow, shadow_scale),
             ctdesign::WINDOW_SHADOW_SPREAD * shadow_scale as f32,
             self.shadow.clone(),
-        )));
+        );
+        shadow.opacity *= opacity;
+        frame.push(Element::Shadow(shadow));
     }
 
     pub fn push_layer_popups(

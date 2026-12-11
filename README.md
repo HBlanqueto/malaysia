@@ -38,7 +38,9 @@ also blurs what is under it, more toward its centre, and in dark a toolbar's
 capsules take Finder's own toolbar look. With Reduce Transparency each of those parts is an opaque
 fill of its kind instead. What scrolls under such an app's bars is blurred
 and toned, as under a Finder bar, and a popover grows from its button with
-macOS's spring. A sheet has its own soft shadow, and the window under it keeps
+macOS's spring. A sheet has its own soft shadow, slides down and fades in, and
+slides up and fades out when it closes; an alert fades in and shrinks as it
+fades out; menus and popovers close at once, as Finder measured. The window under a sheet keeps
 the look of the main window. Through `limitless_focus_manager_v1` it tells
 such an app the average colour of the wallpaper behind its window, so the
 app tints its background as macOS does.

@@ -48,6 +48,10 @@ impl Drm {
         &mut self.renderer
     }
 
+    pub fn renderer_and_effects(&mut self) -> (&mut GlesRenderer, &Effects) {
+        (&mut self.renderer, &self.effects)
+    }
+
     pub fn init(
         path: Option<PathBuf>,
         display_handle: &DisplayHandle,

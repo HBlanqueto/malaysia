@@ -3,7 +3,6 @@ use std::f64::consts::TAU;
 use std::time::Duration;
 
 use limitless::server::effects::limitless_effects_v1::limitless_visual_effect_v1::Material;
-use smithay::backend::renderer::utils::with_renderer_surface_state;
 use smithay::desktop::{PopupKind, PopupManager, Space};
 use smithay::utils::{Logical, Point, Rectangle};
 use smithay::wayland::compositor::with_states;
@@ -12,6 +11,7 @@ use crate::protocols::effects::{self, Kind};
 use crate::protocols::window_style::arrow_tip;
 use crate::spring::Spring;
 use crate::state::State;
+use crate::windows::frame::shown;
 
 const OMEGA: f64 = TAU * 1000.0 / ctdesign::GLASS_POPOVER_APPEAR_MS as f64;
 const DAMPING: f64 = 1.0 - ctdesign::GLASS_POPOVER_APPEAR_BOUNCE as f64;
@@ -51,11 +51,9 @@ impl State {
             let root = window.toplevel().unwrap().wl_surface();
             for (popup, _) in PopupManager::popups_for_surface(root) {
                 let surface = popup.wl_surface();
-                let shown = with_renderer_surface_state(surface, |state| state.buffer().is_some())
-                    .unwrap_or(false);
                 let size = popup.geometry().size;
                 let stride = f64::from(size.w.max(size.h)) * scale;
-                moving |= shown
+                moving |= shown(surface)
                     && with_states(surface, |states| {
                         effects::committed(states).kind == Some(Kind::Material(Material::Popover))
                             && states

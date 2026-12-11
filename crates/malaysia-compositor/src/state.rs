@@ -42,6 +42,7 @@ use crate::protocols::focus::GlobalMenu;
 use crate::protocols::toplevels::Follower;
 use crate::wallpaper::tint::Sample;
 use crate::wallpaper::{send_wallpaper_frames, update_wallpaper_scanout, wallpapers};
+use crate::windows::closing::Closing;
 use crate::windows::frame::Window;
 use crate::windows::sheet::main_window;
 use crate::workspaces::desktops::{MAX_DESKTOPS, Slide, desktop_x, gap, gap_x, stride};
@@ -68,6 +69,7 @@ render_elements! {
     Text=CropRenderElement<TextureRenderElement<GlesTexture>>,
     BarTitle=CropRenderElement<RescaleRenderElement<TextureRenderElement<GlesTexture>>>,
     Rescaled=RescaleRenderElement<WaylandSurfaceRenderElement<GlesRenderer>>,
+    Closing=RescaleRenderElement<TextureRenderElement<GlesTexture>>,
 }
 
 pub struct Row<'a> {
@@ -80,6 +82,8 @@ pub struct Row<'a> {
     pub layers: &'a LayerMap,
     pub shell_shown: ShellShown,
     pub focused: bool,
+    pub closing: &'a [Closing],
+    pub now: Duration,
 }
 
 pub fn elements(
@@ -99,6 +103,8 @@ pub fn elements(
         layers,
         shell_shown,
         focused,
+        closing,
+        now,
     } = row;
     let position = slide.map_or(current as f64, |slide| slide.position.value);
     let carried = slide.and_then(|slide| slide.carried.as_ref());
@@ -113,6 +119,7 @@ pub fn elements(
         scale,
         frame,
     );
+    frame.extend(closing.iter().map(|closing| closing.element(scale, now)));
     let width = output.current_mode().map_or(0, |mode| mode.size.w);
     let height = output.current_mode().map_or(0, |mode| mode.size.h);
     let stride = stride(width, scale);
@@ -463,6 +470,13 @@ impl Backend {
             Backend::Winit(winit) => winit.renderer(),
         }
     }
+
+    pub fn renderer_and_effects(&mut self) -> (&mut GlesRenderer, &Effects) {
+        match self {
+            Backend::Drm(drm) => drm.renderer_and_effects(),
+            Backend::Winit(winit) => winit.renderer_and_effects(),
+        }
+    }
 }
 
 pub struct DndIcon {
@@ -501,6 +515,7 @@ pub struct State {
     pub cursor_status: CursorImageStatus,
     pub dnd_icon: Option<DndIcon>,
     pub frame_elements: Vec<Element>,
+    pub closing: Vec<Closing>,
     pub wallpaper_sample: Option<Sample>,
     pub wallpaper_changed: bool,
     pub global_menu: GlobalMenu,
@@ -538,6 +553,8 @@ impl State {
         self.advance_expansion(now);
         self.advance_bar(now);
         self.advance_popovers(now);
+        self.advance_panels(now);
+        self.advance_closing(now);
         self.tint_windows();
         self.frame_pending = true;
         let pointer = self.seat.get_pointer().unwrap().current_location();
@@ -552,6 +569,8 @@ impl State {
             layers: &layers,
             shell_shown: self.shell_shown(),
             focused: self.global_menu.toplevel.is_some(),
+            closing: &self.closing,
+            now,
         };
         if let Backend::Drm(drm) = &mut self.backend {
             drm.push_cursor(

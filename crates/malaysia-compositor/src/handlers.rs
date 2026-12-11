@@ -152,6 +152,7 @@ impl XdgShellHandler for State {
     }
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
+        self.capture_closing(&surface);
         self.needs_redraw = true;
         self.forget_full_screen(&surface);
         self.forget_expansion_app(&surface);

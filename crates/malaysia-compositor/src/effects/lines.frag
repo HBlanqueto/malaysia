@@ -9,6 +9,7 @@ uniform vec4 inner_line;
 uniform vec4 side_outline;
 uniform vec4 rim;
 uniform float rim_last;
+uniform float alpha;
 
 float coverage(vec2 edge, float corner_radius);
 float shape_distance(vec2 position, vec2 size, float corner_radius);
@@ -34,6 +35,6 @@ void main() {
         depth = frame_distance;
     }
     vec4 ring = edge.x < edge.y ? side_outline : outline;
-    gl_FragColor = ring * (outer_shape - frame_shape) + inner_line * (frame_shape - inner_shape)
-        + vec4(vec3(rim_share(depth) * frame_shape), 0.0);
+    gl_FragColor = (ring * (outer_shape - frame_shape) + inner_line * (frame_shape - inner_shape)
+        + vec4(vec3(rim_share(depth) * frame_shape), 0.0)) * alpha;
 }
