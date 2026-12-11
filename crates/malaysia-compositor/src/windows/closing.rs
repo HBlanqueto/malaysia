@@ -13,7 +13,7 @@ use smithay::wayland::shell::xdg::ToplevelSurface;
 use crate::effects::{Placement, round_edges};
 use crate::state::{Element, State};
 use crate::windows::frame::shown;
-use crate::windows::sheet::{eased, is_alert, sheet_parent};
+use crate::windows::sheet::{eased, is_alert, settle_presenting, sheet_parent};
 
 pub struct Closing {
     texture: TextureBuffer<GlesTexture>,
@@ -104,6 +104,7 @@ impl State {
         let (Some(_), Some(geometry)) = (sheet_parent(&window), geometry) else {
             return;
         };
+        settle_presenting(&window);
         let scale = self.output.current_scale().fractional_scale();
         let mut elements = Vec::new();
         let (renderer, effects) = self.backend.renderer_and_effects();

@@ -17,7 +17,14 @@ use crate::windows::frame::{Window, shown};
 
 struct Presenting {
     started: Duration,
-    drawn: Cell<Option<(f32, f64)>>,
+    drawn: Cell<Option<Presented>>,
+}
+
+#[derive(Clone, Copy)]
+pub struct Presented {
+    pub opacity: f32,
+    pub lift: f64,
+    pub scale: f64,
 }
 
 pub fn progress(elapsed: Duration, milliseconds: u32) -> f32 {
@@ -28,17 +35,42 @@ pub fn eased(elapsed: Duration, milliseconds: u32, [x1, y1, x2, y2]: [f32; 4]) -
     ctdesign::cubic_bezier(x1, y1, x2, y2, progress(elapsed, milliseconds))
 }
 
-fn presented(alert: bool, elapsed: Duration) -> Option<(f32, f64)> {
+fn alert_scale(elapsed: Duration) -> f32 {
+    let growing = elapsed.saturating_sub(Duration::from_millis(u64::from(
+        ctdesign::GLASS_ALERT_SCALE_START_MS,
+    )));
+    let grown = eased(
+        growing,
+        ctdesign::GLASS_ALERT_PEAK_MS - ctdesign::GLASS_ALERT_SCALE_START_MS,
+        ctdesign::GLASS_ALERT_SCALE_IN_CURVE,
+    );
+    let settling = elapsed.saturating_sub(Duration::from_millis(u64::from(
+        ctdesign::GLASS_ALERT_PEAK_MS,
+    )));
+    let settled = ctdesign::ease_in_out(progress(
+        settling,
+        ctdesign::GLASS_ALERT_PRESENT_MS - ctdesign::GLASS_ALERT_PEAK_MS,
+    ));
+    let peak = ctdesign::GLASS_ALERT_PEAK_SCALE;
+    let start = ctdesign::GLASS_ALERT_START_SCALE;
+    start + (peak - start) * grown + (1.0 - peak) * settled
+}
+
+fn presented(alert: bool, elapsed: Duration) -> Option<Presented> {
     let milliseconds = elapsed.as_millis();
     match alert {
-        true => (milliseconds < u128::from(ctdesign::GLASS_ALERT_FADE_IN_MS)).then(|| {
-            let opacity = eased(
-                elapsed,
-                ctdesign::GLASS_ALERT_FADE_IN_MS,
-                ctdesign::GLASS_ALERT_FADE_IN_CURVE,
-            );
-            (opacity, 0.0)
-        }),
+        true => {
+            let longest = ctdesign::GLASS_ALERT_FADE_IN_MS.max(ctdesign::GLASS_ALERT_PRESENT_MS);
+            (milliseconds < u128::from(longest)).then(|| Presented {
+                opacity: eased(
+                    elapsed,
+                    ctdesign::GLASS_ALERT_FADE_IN_MS,
+                    ctdesign::GLASS_ALERT_FADE_IN_CURVE,
+                ),
+                lift: 0.0,
+                scale: f64::from(alert_scale(elapsed)),
+            })
+        }
         false => {
             let longest = ctdesign::GLASS_SHEET_FADE_IN_MS.max(ctdesign::GLASS_SHEET_SLIDE_IN_MS);
             (milliseconds < u128::from(longest)).then(|| {
@@ -47,17 +79,24 @@ fn presented(alert: bool, elapsed: Duration) -> Option<(f32, f64)> {
                     ctdesign::GLASS_SHEET_SLIDE_IN_MS,
                     ctdesign::GLASS_SHEET_SLIDE_IN_CURVE,
                 );
-                (
-                    progress(elapsed, ctdesign::GLASS_SHEET_FADE_IN_MS),
-                    f64::from(ctdesign::GLASS_SHEET_OFFSET * (1.0 - slid)),
-                )
+                Presented {
+                    opacity: progress(elapsed, ctdesign::GLASS_SHEET_FADE_IN_MS),
+                    lift: f64::from(ctdesign::GLASS_SHEET_OFFSET * (1.0 - slid)),
+                    scale: 1.0,
+                }
             })
         }
     }
 }
 
-pub fn presenting(window: &Window) -> Option<(f32, f64)> {
+pub fn presenting(window: &Window) -> Option<Presented> {
     window.user_data().get::<Presenting>()?.drawn.get()
+}
+
+pub fn settle_presenting(window: &Window) {
+    if let Some(presenting) = window.user_data().get::<Presenting>() {
+        presenting.drawn.set(None);
+    }
 }
 
 pub fn panel_effect(window: &Window) -> Option<EffectState> {

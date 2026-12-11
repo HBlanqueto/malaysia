@@ -133,6 +133,7 @@ scale of 5/3):
 | 75 | A full screen window with a server-side bar shows it under the menu bar when the bar comes down, and moves down with both | foot in full screen; the green button leaves full screen | done |
 | 76 | Nothing goes behind the menu bar, and a window pushed against the top edge opens Expansion | a window's top edge stops under the menu bar when it is dragged, placed or resized from the top, and when the bar or the display changes; held at the top edge of the display for 180 ms, the reveal delay of the full screen bar, it opens Expansion still held, to be dropped on a Desktop or "+"; the delay is not measured on macOS | done |
 | 77 | Sheets and alerts move as macOS measured: a snapshot of a closed window in `windows/closing.rs` | a modal sheet slides down 32 and fades in, and slides up and fades out when it closes; an alert fades in and, closed, shrinks to .9 as it fades; Reduce Motion skips them; menus and popovers still close in one frame; the DRM path, a real fractional scale and Reduce Motion are not seen on screen | done |
+| 78 | BarrierKit `2cacc42`, and an alert grows in as macOS measured | an alert opens at .9, reaches 1.017 at 161 ms and settles at 1 by 245 ms as it fades in; the settle's curve is not measured; Fushi dims a sheet's parent itself, so the compositor adds no dim; toolbar glass edges wait for BarrierKit to reshape a toolbar on one surface | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.

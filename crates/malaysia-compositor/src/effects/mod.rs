@@ -45,7 +45,7 @@ use crate::protocols::window_style::{self, corner_radius};
 use crate::state::Element;
 use crate::windows::frame::{Window, shown};
 use crate::windows::popover::appearing;
-use crate::windows::sheet::{panel_effect, presenting, sheet_parent};
+use crate::windows::sheet::{Presented, panel_effect, presenting, sheet_parent};
 use bar::Bar;
 use corner::Curve;
 use label::Labels;
@@ -416,8 +416,26 @@ impl Effects {
         if !shown(surface) {
             return;
         }
-        let (opacity, lift) = presenting(window).unwrap_or((1.0, 0.0));
-        let desktop_offset = desktop_offset - Point::from((0, (lift * scale).round() as i32));
+        let Presented {
+            opacity,
+            lift,
+            scale: grown,
+        } = presenting(window).unwrap_or(Presented {
+            opacity: 1.0,
+            lift: 0.0,
+            scale: 1.0,
+        });
+        let expansion = expansion * grown;
+        let centring = geometry
+            .size
+            .to_f64()
+            .to_physical(scale)
+            .upscale((1.0 - grown) / 2.0);
+        let desktop_offset = desktop_offset
+            + Point::from((
+                centring.w.round() as i32,
+                (centring.h - lift * scale).round() as i32,
+            ));
         let location = (geometry.loc - window.geometry().loc).to_physical_precise_round(scale)
             + desktop_offset;
         let mut bounds: Rectangle<i32, Physical> = geometry.to_physical_precise_round(scale);
