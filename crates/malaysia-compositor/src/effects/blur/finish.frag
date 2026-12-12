@@ -17,7 +17,7 @@ uniform vec2 frame_size;
 uniform float radius;
 uniform vec4 edge;
 uniform vec4 fade;
-uniform vec3 channel_mix;
+uniform vec4 channel_mix;
 uniform vec3 rim;
 uniform vec2 rim_rows;
 uniform vec4 outline;
@@ -55,7 +55,8 @@ void main() {
         color = mix(color, ground, hidden);
     }
     vec3 weights709 = vec3(0.2126, 0.7152, 0.0722);
-    color = clamp(channel_mix.x * color + channel_mix.y * dot(color, weights709) + channel_mix.z, 0.0, 1.0);
+    vec3 ground = pow(color, vec3(channel_mix.w));
+    color = clamp(channel_mix.x * ground + channel_mix.y * dot(ground, weights709) + channel_mix.z, 0.0, 1.0);
     float luma = dot(color, weights709);
     color = clamp(luma + saturation * (color - luma), 0.0, 1.0);
     vec2 position = floor(frame_origin + v_coords.x * frame_across + v_coords.y * frame_down) + 0.5;

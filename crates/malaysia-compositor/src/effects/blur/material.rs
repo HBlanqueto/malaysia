@@ -22,12 +22,12 @@ pub struct Material {
     pub reduced: Rgba,
     pub edge: Option<Edge>,
     pub halvings: usize,
-    pub mix: [f32; 3],
+    pub mix: [f32; 4],
     pub fade: [f32; 4],
 }
 
 const HALVINGS: usize = 3;
-const UNMIXED: [f32; 3] = [1.0, 0.0, 0.0];
+const UNMIXED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 const UNFADED: [f32; 4] = [0.0; 4];
 
 #[derive(Clone, Copy)]
@@ -47,7 +47,7 @@ pub const NO_TRIM: Trim = Trim {
     mark_lift: 0.0,
 };
 
-const fn dock(mix: [f32; 3]) -> Material {
+const fn dock(mix: [f32; 4]) -> Material {
     Material {
         blur: MATERIAL.regular.blur,
         saturation: 1.0,

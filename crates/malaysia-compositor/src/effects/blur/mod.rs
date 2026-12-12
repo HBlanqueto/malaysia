@@ -63,7 +63,7 @@ pub fn compile(renderer: &mut GlesRenderer) -> Result<Option<Programs>, GlesErro
                 UniformName::new("rise", UniformType::_1f),
                 UniformName::new("edge", UniformType::_4f),
                 UniformName::new("fade", UniformType::_4f),
-                UniformName::new("channel_mix", UniformType::_3f),
+                UniformName::new("channel_mix", UniformType::_4f),
                 UniformName::new("rim", UniformType::_3f),
                 UniformName::new("rim_rows", UniformType::_2f),
                 UniformName::new("outline", UniformType::_4f),
