@@ -9,10 +9,10 @@ license = "MIT"
 
 [workspace.dependencies]
 smithay = { git = "https://github.com/Smithay/smithay", rev = "65aa86fa5236e41775c313408102a5d5c2d1e2ca", default-features = false, features = ["backend_gbm", "backend_libinput", "backend_session_libseat", "backend_udev", "backend_winit", "desktop", "renderer_gl", "wayland_frontend"] }
-ctdesign = { git = "https://github.com/HBlanqueto/barrierkit", rev = "17e429612c30e3c0dd96551485e932de53e390bc", default-features = false }
-ctappearance = { git = "https://github.com/HBlanqueto/barrierkit", rev = "17e429612c30e3c0dd96551485e932de53e390bc", default-features = false }
-bk = { git = "https://github.com/HBlanqueto/barrierkit", rev = "17e429612c30e3c0dd96551485e932de53e390bc", default-features = false, features = ["a11y", "shell"] }
-limitless = { git = "https://github.com/HBlanqueto/barrierkit", rev = "17e429612c30e3c0dd96551485e932de53e390bc", default-features = false, features = ["client", "server"] }
+ctdesign = { git = "https://github.com/HBlanqueto/barrierkit", rev = "320b1eac11a10954823afb5fe5f6296ecd1ff887", default-features = false }
+ctappearance = { git = "https://github.com/HBlanqueto/barrierkit", rev = "320b1eac11a10954823afb5fe5f6296ecd1ff887", default-features = false }
+bk = { git = "https://github.com/HBlanqueto/barrierkit", rev = "320b1eac11a10954823afb5fe5f6296ecd1ff887", default-features = false, features = ["a11y", "shell"] }
+limitless = { git = "https://github.com/HBlanqueto/barrierkit", rev = "320b1eac11a10954823afb5fe5f6296ecd1ff887", default-features = false, features = ["client", "server"] }
 cosmic-text = { version = "0.19.0", default-features = false, features = ["std", "swash", "fontconfig"] }
 calloop = { version = "0.14.5", default-features = false, features = ["signals"] }
 malaysia-config = { path = "crates/malaysia-config" }

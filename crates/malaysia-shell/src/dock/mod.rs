@@ -53,6 +53,12 @@ fn size(apps: usize) -> (u32, u32) {
     (width as u32, (HEIGHT + EDGE_GAP) as u32)
 }
 
+fn separator(apps: usize) -> [i32; 4] {
+    let x = END_PADDING + apps as f32 * TILE + ((SEPARATOR_SLOT - 1.0) / 2.0).floor();
+    let y = ((HEIGHT - SEPARATOR_LENGTH) / 2.0).floor();
+    [x as i32, y as i32, 1, SEPARATOR_LENGTH as i32]
+}
+
 fn shown_apps<'a>(kept: &'a [String], running: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
     let mut apps: Vec<&str> = kept.iter().map(String::as_str).collect();
     for id in running {
@@ -75,8 +81,15 @@ impl App for Dock {
         let running = toplevels.iter().map(|toplevel| toplevel.app_id.as_str());
         let apps = shown_apps(&self.kept, running);
         let strip = self.strip.clone();
-        use_side_effect_with_deps(&size(apps.len()), move |size| strip.resize(*size));
-        let palette = resolved().shell;
+        use_side_effect_with_deps(&apps.len(), move |apps| {
+            strip.resize(size(*apps), &[separator(*apps)]);
+        });
+        let resolved = resolved();
+        let palette = resolved.shell;
+        let separator_fill = match resolved.reduce_transparency {
+            true => ctdesign::Rgba::TRANSPARENT,
+            false => palette.tile,
+        };
         let tiles = apps.into_iter().map(|id| {
             AppTile {
                 id: id.to_owned(),
@@ -104,7 +117,7 @@ impl App for Dock {
                         rect()
                             .width(Size::px(1.0))
                             .height(Size::px(SEPARATOR_LENGTH))
-                            .background(color(palette.tile)),
+                            .background(color(separator_fill)),
                     ),
             )
             .child(TrashTile)

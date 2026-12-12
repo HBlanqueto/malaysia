@@ -18,7 +18,9 @@ use super::Shape;
 pub mod glass;
 mod material;
 
-pub use material::{DOCK, Material, POCKET, SOFT_POCKET, STRIP, material};
+pub use material::{
+    DOCK, DOCK_TRIM, Material, NO_TRIM, POCKET, SOFT_POCKET, STRIP, Trim, material,
+};
 
 #[derive(Clone)]
 pub struct Programs {
@@ -62,6 +64,11 @@ pub fn compile(renderer: &mut GlesRenderer) -> Result<Option<Programs>, GlesErro
                 UniformName::new("edge", UniformType::_4f),
                 UniformName::new("fade", UniformType::_4f),
                 UniformName::new("channel_mix", UniformType::_3f),
+                UniformName::new("rim", UniformType::_3f),
+                UniformName::new("rim_rows", UniformType::_2f),
+                UniformName::new("outline", UniformType::_4f),
+                UniformName::new("mark", UniformType::_4f),
+                UniformName::new("mark_lift", UniformType::_1f),
                 UniformName::new("arrow", UniformType::_4f),
                 UniformName::new("arrow_slope", UniformType::_1f),
                 UniformName::new("arrow_edge", UniformType::_1f),
@@ -77,6 +84,7 @@ pub struct Backdrop {
     pub(in crate::effects) capacity: Size<i32, Physical>,
     pub(in crate::effects) shape: Shape,
     pub(in crate::effects) material: Material,
+    pub(in crate::effects) trim: Trim,
     pub(in crate::effects) scale: f64,
     pub(in crate::effects) programs: Programs,
 }
@@ -414,6 +422,11 @@ impl RenderElement<GlesRenderer> for Backdrop {
                     ],
                 ),
                 Uniform::new("channel_mix", material.mix),
+                Uniform::new("rim", self.trim.rim),
+                Uniform::new("rim_rows", [scale, self.trim.glow_depth.max(1.0) * scale]),
+                Uniform::new("outline", self.trim.outline.premultiplied()),
+                Uniform::new("mark", self.trim.mark),
+                Uniform::new("mark_lift", self.trim.mark_lift),
                 Uniform::new("arrow", self.shape.arrow.uniform()),
                 Uniform::new("arrow_slope", self.shape.arrow.slope),
                 Uniform::new("arrow_edge", self.shape.arrow.edge),

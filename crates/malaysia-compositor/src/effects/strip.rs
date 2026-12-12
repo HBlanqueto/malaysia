@@ -313,6 +313,7 @@ impl Effects {
                 )),
                 shape: self.shape(strip, 0.0),
                 material: blur::STRIP,
+                trim: blur::NO_TRIM,
                 scale,
                 programs: programs.clone(),
             }),

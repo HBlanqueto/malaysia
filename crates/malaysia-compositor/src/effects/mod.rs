@@ -591,11 +591,7 @@ impl Effects {
         scale: f64,
         frame: &mut Vec<Element>,
     ) {
-        let Some(programs) = self
-            .blur
-            .as_ref()
-            .filter(|_| self.dark && self.transparency_reduced)
-        else {
+        let Some(programs) = self.blur.as_ref().filter(|_| self.transparency_reduced) else {
             return;
         };
         with_states(layer.wl_surface(), |states| {
@@ -604,6 +600,10 @@ impl Effects {
             if area.is_empty() {
                 return;
             }
+            let separator = placed(effect.rects[1], location, location, scale, 1.0);
+            let start = (separator.loc - area.loc).to_f64();
+            let end = start + separator.size.to_f64().to_point();
+            let tone = usize::from(self.dark);
             frame.push(Element::Backdrop(Backdrop {
                 id: states
                     .data_map
@@ -614,7 +614,11 @@ impl Effects {
                 area,
                 capacity: Size::from((stepped(area.size.w), stepped(area.size.h))),
                 shape: self.shape(area, effect.radius as f32 * scale as f32),
-                material: blur::DOCK,
+                material: blur::DOCK[tone],
+                trim: blur::Trim {
+                    mark: [start.x, start.y, end.x, end.y].map(|edge| edge as f32),
+                    ..blur::DOCK_TRIM[tone]
+                },
                 scale,
                 programs: programs.clone(),
             }));
@@ -926,6 +930,7 @@ impl Effects {
                     capacity: Size::from((stepped(area.size.w), stepped(area.size.h))),
                     shape,
                     material,
+                    trim: blur::NO_TRIM,
                     scale,
                     programs: programs.clone(),
                 })),

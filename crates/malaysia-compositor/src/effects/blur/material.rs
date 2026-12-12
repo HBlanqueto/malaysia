@@ -30,19 +30,60 @@ const HALVINGS: usize = 3;
 const UNMIXED: [f32; 3] = [1.0, 0.0, 0.0];
 const UNFADED: [f32; 4] = [0.0; 4];
 
-pub const DOCK: Material = Material {
-    blur: MATERIAL.regular.blur,
-    saturation: 1.0,
-    veil: Rgba::TRANSPARENT,
-    cap: 1.0,
-    floor: 0.0,
-    solid: Rgba::TRANSPARENT,
-    reduced: Rgba::TRANSPARENT,
-    edge: None,
-    halvings: HALVINGS,
-    mix: ctdesign::DOCK_REDUCED_MIX_DARK,
-    fade: UNFADED,
+#[derive(Clone, Copy)]
+pub struct Trim {
+    pub rim: [f32; 3],
+    pub glow_depth: f32,
+    pub outline: Rgba,
+    pub mark: [f32; 4],
+    pub mark_lift: f32,
+}
+
+pub const NO_TRIM: Trim = Trim {
+    rim: [0.0; 3],
+    glow_depth: 0.0,
+    outline: Rgba::TRANSPARENT,
+    mark: [0.0; 4],
+    mark_lift: 0.0,
 };
+
+const fn dock(mix: [f32; 3]) -> Material {
+    Material {
+        blur: MATERIAL.regular.blur,
+        saturation: 1.0,
+        veil: Rgba::TRANSPARENT,
+        cap: 1.0,
+        floor: 0.0,
+        solid: Rgba::TRANSPARENT,
+        reduced: Rgba::TRANSPARENT,
+        edge: None,
+        halvings: HALVINGS,
+        mix,
+        fade: UNFADED,
+    }
+}
+
+pub const DOCK: [Material; 2] = [
+    dock(ctdesign::DOCK_REDUCED_MIX_LIGHT),
+    dock(ctdesign::DOCK_REDUCED_MIX_DARK),
+];
+
+pub const DOCK_TRIM: [Trim; 2] = [
+    Trim {
+        rim: ctdesign::DOCK_REDUCED_RIM_LIGHT,
+        glow_depth: ctdesign::DOCK_REDUCED_RIM_GLOW_DEPTH,
+        outline: ctdesign::DOCK_REDUCED_OUTLINE_LIGHT,
+        mark: [0.0; 4],
+        mark_lift: ctdesign::DOCK_REDUCED_SEPARATOR_LIGHT,
+    },
+    Trim {
+        rim: ctdesign::DOCK_REDUCED_RIM_DARK,
+        glow_depth: ctdesign::DOCK_REDUCED_RIM_GLOW_DEPTH,
+        outline: ctdesign::DOCK_REDUCED_OUTLINE_DARK,
+        mark: [0.0; 4],
+        mark_lift: ctdesign::DOCK_REDUCED_SEPARATOR_DARK,
+    },
+];
 
 pub const STRIP: Material = Material {
     blur: ctdesign::SPACES_STRIP_BLUR,
