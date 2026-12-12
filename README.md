@@ -21,7 +21,9 @@ send theirs because the bar serves `com.canonical.AppMenu.Registrar`. An app wit
 menus, or one that does not answer, shows only its name, and a dialog keeps the menus of its app. A click on the wallpaper, or a Desktop with no window, gives the bar to Fushi, as
 Finder on macOS; the bar starts Fushi through D-Bus and starts it again if it ends. The Dock,
 `malaysia-shell dock`, shows Fushi, Expansion and foot when they are installed, the other open apps and the
-Trash, with a dot under each open app; a click opens the app or goes to its last used window, on any Desktop. It
+Trash, with a dot under each open app; a click opens the app or goes to its last used window, on any Desktop.
+An app whose desktop entry says `DBusActivatable=true` opens through `org.freedesktop.Application`, as GNOME and
+Plasma do, and any other through its `Exec` line; a launch that fails is written to the Dock's log. It
 draws app icons as macOS 27 does, through BarrierKit: an app that installs an Icon Composer document,
 `icons/hicolor/scalable/apps/<Icon>.icon`, gets its own art for each icon style and tone, with Liquid Glass; any
 other icon is its SVG, filtered for the style. It
@@ -132,7 +134,8 @@ is always `the winit backend ended`; alone, it means the host went away.
 
 `nix develop -c ./dev.sh demo` builds, starts the nested compositor and opens
 the menu bar, the Dock and a terminal (`foot`) in it, on a session bus of its
-own. Fushi appears if its D-Bus service file is installed. Closing the window
+own, with the built binaries on its `PATH`, so the Dock opens Expansion. Fushi appears if its D-Bus
+service file is installed. Closing the window
 or pressing Ctrl-C ends it.
 
 ```sh

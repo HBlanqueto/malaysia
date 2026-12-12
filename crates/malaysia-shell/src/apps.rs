@@ -1,18 +1,25 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use ctappearance::{language, xdg};
+use bk::extension::connection;
+use ctappearance::{file_uri, language, xdg};
 use freya_core::prelude::Bytes;
+use zbus::zvariant::Value;
 
 pub const FUSHI: &str = "org.malaysia.Fushi";
+const APPLICATION: &str = "org.freedesktop.Application";
 const ICON_SIZES: [&str; 6] = [
     "scalable", "512x512", "256x256", "128x128", "64x64", "48x48",
 ];
 
+#[derive(Clone)]
 pub struct App {
     pub name: String,
+    id: String,
     icon: Option<String>,
     exec: String,
+    dbus_activatable: bool,
 }
 
 impl App {
@@ -26,8 +33,10 @@ impl App {
             .or_else(|| value(&entry, "Name"))?;
         Some(App {
             name: name.to_owned(),
+            id: id.to_owned(),
             icon: value(&entry, "Icon").map(str::to_owned),
             exec: value(&entry, "Exec")?.replace(r"\\", r"\"),
+            dbus_activatable: value(&entry, "DBusActivatable") == Some("true"),
         })
     }
 
@@ -43,15 +52,67 @@ impl App {
     }
 
     pub fn open(&self, files: &[PathBuf]) {
-        let command = format!("{} &", command_line(&self.exec));
-        let shell = Command::new("sh")
-            .args(["-c", &command, "sh"])
-            .args(files)
-            .status();
-        if let Err(error) = shell {
-            eprintln!("{} did not open: {error}", self.name);
+        let (app, files) = (self.clone(), files.to_vec());
+        std::thread::spawn(move || {
+            let bus = app
+                .dbus_activatable
+                .then(|| async_io::block_on(connection()).ok())
+                .flatten();
+            match bus {
+                Some(bus) => {
+                    if let Err(error) = async_io::block_on(app.activate(&bus, &files)) {
+                        eprintln!("{} did not open: {error}", app.name);
+                    }
+                }
+                None => app.execute(&files),
+            }
+        });
+    }
+
+    async fn activate(&self, bus: &zbus::Connection, files: &[PathBuf]) -> zbus::Result<()> {
+        let (name, path) = (Some(self.id.as_str()), object_path(&self.id));
+        let platform_data = HashMap::<&str, Value>::new();
+        if files.is_empty() {
+            bus.call_method(
+                name,
+                path.as_str(),
+                Some(APPLICATION),
+                "Activate",
+                &(platform_data,),
+            )
+            .await
+            .map(drop)
+        } else {
+            let uris: Vec<String> = files.iter().map(|file| file_uri(file)).collect();
+            bus.call_method(
+                name,
+                path.as_str(),
+                Some(APPLICATION),
+                "Open",
+                &(uris, platform_data),
+            )
+            .await
+            .map(drop)
         }
     }
+
+    fn execute(&self, files: &[PathBuf]) {
+        let exited = Command::new("sh")
+            .args(["-c", &command_line(&self.exec), "sh"])
+            .args(files)
+            .status();
+        match exited {
+            Ok(status) if !status.success() => {
+                eprintln!("{} ({}) ended with {status}", self.name, self.exec)
+            }
+            Ok(_) => {}
+            Err(error) => eprintln!("{} did not open: {error}", self.name),
+        }
+    }
+}
+
+fn object_path(id: &str) -> String {
+    format!("/{}", id.replace('.', "/").replace('-', "_"))
 }
 
 fn data_dirs() -> impl Iterator<Item = PathBuf> {

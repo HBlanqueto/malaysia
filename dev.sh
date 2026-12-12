@@ -4,7 +4,7 @@ set -eu
 picture=${2:+$(realpath "$2")}
 cd "$(dirname "$0")"
 cargo build
-bin=${CARGO_TARGET_DIR:-target}/debug
+bin=$(realpath "${CARGO_TARGET_DIR:-target}")/debug
 mkdir -p "$XDG_RUNTIME_DIR/malaysia"
 log="$XDG_RUNTIME_DIR/malaysia/demo.log"
 "$bin/malaysia-compositor" >"$log" 2>&1 &
@@ -18,7 +18,7 @@ while [ -z "$socket" ]; do
     sleep 0.1
     socket=$(sed -n '/listening/s/.*\(wayland-[0-9]*\).*/\1/p' "$log")
 done
-WAYLAND_DISPLAY=$socket dbus-run-session -- sh -c '
+PATH=$bin:$PATH WAYLAND_DISPLAY=$socket dbus-run-session -- sh -c '
     [ -z "$2" ] || "$1/malaysia-wallpaper" "$2" &
     "$1/malaysia-shell" dock &
     foot &
