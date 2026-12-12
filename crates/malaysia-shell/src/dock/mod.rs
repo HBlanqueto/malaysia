@@ -122,7 +122,11 @@ impl Component for AppTile {
     fn render(&self) -> impl IntoElement {
         let (app, icon) = use_hook(|| {
             let app = DesktopApp::find(&self.id);
-            let icon = app.as_ref().and_then(DesktopApp::icon);
+            let icon = app.as_ref().and_then(|app| {
+                app.icon_document()
+                    .map(Image::contents_of_file)
+                    .or_else(|| app.icon().map(Image::data))
+            });
             (Rc::new(app), icon)
         });
         let name = app
@@ -131,7 +135,7 @@ impl Component for AppTile {
             .map_or(&self.id, |app| &app.name)
             .clone();
         let icon = match icon {
-            Some(icon) => Image::data(icon).size(ICON).app_icon(),
+            Some(icon) => icon.size(ICON).app_icon(),
             None => Image::system(Symbol::QuestionMark).size(ICON / 2.0),
         };
         let running = self.id == FUSHI

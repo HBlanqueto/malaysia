@@ -22,6 +22,9 @@ menus, or one that does not answer, shows only its name, and a dialog keeps the 
 Finder on macOS; the bar starts Fushi through D-Bus and starts it again if it ends. The Dock,
 `malaysia-shell dock`, shows Fushi, Expansion and foot when they are installed, the other open apps and the
 Trash, with a dot under each open app; a click opens the app or goes to its last used window, on any Desktop. It
+draws app icons as macOS 27 does, through BarrierKit: an app that installs an Icon Composer document,
+`icons/hicolor/scalable/apps/<Icon>.icon`, gets its own art for each icon style and tone, with Liquid Glass; any
+other icon is its SVG, filtered for the style. It
 has no blur, magnification or auto-hide yet, and hides in full screen. The shell learns the windows through
 `zwlr_foreign_toplevel_manager_v1`, which lists them to no other program. In a full-screen Space the bar hides and comes down
 when the pointer rests at the top edge, with the app's title bar, black with white text in light and dark, as macOS

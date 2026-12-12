@@ -35,6 +35,13 @@ impl App {
         themed_icon(self.icon.as_deref()?)
     }
 
+    pub fn icon_document(&self) -> Option<PathBuf> {
+        let name = self.icon.as_deref()?;
+        data_dirs()
+            .map(|dir| dir.join(format!("icons/hicolor/scalable/apps/{name}.icon")))
+            .find(|path| path.join("icon.json").is_file())
+    }
+
     pub fn open(&self, files: &[PathBuf]) {
         let command = format!("{} &", command_line(&self.exec));
         let shell = Command::new("sh")

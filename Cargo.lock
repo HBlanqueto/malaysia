@@ -469,7 +469,7 @@ checksum = "e445576659fd04a57b44cbd00aa37aaa815ebefa0aa3cb677a6b5e63d883074f"
 [[package]]
 name = "bk"
 version = "0.1.0"
-source = "git+https://github.com/HBlanqueto/barrierkit?rev=2cacc423c174209706ce60c757ef74b58180bfc1#2cacc423c174209706ce60c757ef74b58180bfc1"
+source = "git+https://github.com/HBlanqueto/barrierkit?rev=17e429612c30e3c0dd96551485e932de53e390bc#17e429612c30e3c0dd96551485e932de53e390bc"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -505,6 +505,7 @@ dependencies = [
  "rust-embed",
  "security-framework",
  "serde",
+ "serde_json",
  "smithay-client-toolkit 0.20.0",
  "spellbook",
  "thiserror 2.0.21",
@@ -859,7 +860,7 @@ dependencies = [
 [[package]]
 name = "ctappearance"
 version = "0.1.0"
-source = "git+https://github.com/HBlanqueto/barrierkit?rev=2cacc423c174209706ce60c757ef74b58180bfc1#2cacc423c174209706ce60c757ef74b58180bfc1"
+source = "git+https://github.com/HBlanqueto/barrierkit?rev=17e429612c30e3c0dd96551485e932de53e390bc#17e429612c30e3c0dd96551485e932de53e390bc"
 dependencies = [
  "ctdesign",
  "libc",
@@ -872,7 +873,7 @@ dependencies = [
 [[package]]
 name = "ctdesign"
 version = "0.1.0"
-source = "git+https://github.com/HBlanqueto/barrierkit?rev=2cacc423c174209706ce60c757ef74b58180bfc1#2cacc423c174209706ce60c757ef74b58180bfc1"
+source = "git+https://github.com/HBlanqueto/barrierkit?rev=17e429612c30e3c0dd96551485e932de53e390bc#17e429612c30e3c0dd96551485e932de53e390bc"
 dependencies = [
  "serde",
  "serde_json",
@@ -2041,7 +2042,7 @@ dependencies = [
 [[package]]
 name = "limitless"
 version = "0.1.0"
-source = "git+https://github.com/HBlanqueto/barrierkit?rev=2cacc423c174209706ce60c757ef74b58180bfc1#2cacc423c174209706ce60c757ef74b58180bfc1"
+source = "git+https://github.com/HBlanqueto/barrierkit?rev=17e429612c30e3c0dd96551485e932de53e390bc#17e429612c30e3c0dd96551485e932de53e390bc"
 dependencies = [
  "bitflags",
  "wayland-backend",
