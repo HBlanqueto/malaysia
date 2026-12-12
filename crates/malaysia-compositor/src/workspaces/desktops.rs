@@ -6,6 +6,7 @@ use smithay::output::Output;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State as ToplevelState;
 use smithay::utils::{IsAlive, Logical, Rectangle, SERIAL_COUNTER, Serial};
 
+use crate::protocols::window_style::Panel;
 use crate::spring::{Motion, Spring};
 use crate::state::State;
 use crate::windows::frame::Window;
@@ -209,7 +210,13 @@ impl State {
         self.desktops[self.current_desktop]
             .elements()
             .rev()
-            .find(|window| window.alive())
+            .filter(|window| {
+                window.alive()
+                    && !window
+                        .panel()
+                        .is_some_and(|flags| flags.contains(Panel::KeyOnlyIfNeeded))
+            })
+            .min_by_key(|window| window.panel().is_some())
             .cloned()
     }
 

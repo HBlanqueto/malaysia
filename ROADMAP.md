@@ -5,7 +5,7 @@ or one Smithay feature and one result that can be seen. A step is done when it
 passes `cargo fmt`, `cargo clippy -D warnings` and its run check, and is pushed
 to `the-culling-branch`.
 
-Last update: 2026-12-11.
+Last update: 2026-12-12.
 
 ## Where we are
 
@@ -139,6 +139,7 @@ scale of 5/3):
 | 80 | The Dock opens D-Bus activatable apps through `org.freedesktop.Application` | an entry with `DBusActivatable=true` gets `Activate`, or `Open` with file URIs, on its id's object path, and the bus starts the app; others run `Exec`, and a failed D-Bus call or a non-zero exit is written to the Dock's log; `dev.sh` puts the built binaries on the session's `PATH`; seen in the box with the stock entries (`Exec=fushi %U`, `Exec=malaysia-expansion`): the Fushi tile sends `Activate` with an empty `a{sv}` and Fushi opens a window, the Trash opens in Fushi through `Open`, and Expansion opens; not seen on screen: the log of a failed `Exec`; no activation token is sent yet | done |
 | 81 | wlr-layer-shell's Bottom layer for Fushi's desktop | only the `fushi` next to the compositor may place a surface there (`dev.sh` links the one its D-Bus service starts); it is drawn over the wallpaper and under the windows, stays still while Desktops slide, is hidden in a full-screen Space and fades out when Expansion opens; its menus open over the windows; it takes clicks and drops where no window is, the keyboard when no window is left, and the menu bar then shows its menus; BarrierKit `75439a8`; seen in the box with Fushi `325ae05`: the grid at the top right, selection, both context menus, a folder opening a window, drags to and from a window, an icon moved, a click on the desktop dimming the windows and showing Fushi's menu, ⇧⌘N making a folder there; Show Desktop is still missing | done |
 | 82 | BarrierKit `3735658`: the Dock wash raises the backdrop to a power before the mix | the dark Dock is #3b0000 over red (macOS #3b0000), #000b00 over green and #050505 over stripes; the light Dock is unchanged; seen in the box | done |
+| 83 | `limitless_window_style_v1` version 3: `set_panel`, and a window's `set_parent` children stay above it | a panel never becomes main: the window under it keeps the active look and the menu bar keeps its menus; a floating panel stays above every window of its app; a press on a key-only-if-needed panel raises it and leaves the keyboard where it was; a panel that hides on deactivate leaves while another app or none is active and comes back at the same place; a raised window lifts its own child windows above it, as xdg-shell, mutter and KWin do; seen in the box with Fushi `e5106eb`: the View Options panel stays over Finder's window after a click on it, and ⌘2, ⌘3 and ⌘4 change the window's view with the panel open; not built: `xdg_activation_v1`, so a key-only panel cannot take the keyboard (BarrierKit asks for it on a press in a field), and a hidden panel comes back on the current Desktop | done |
 
 Steps 1 to 8b were the first stage: the compositor runs directly on hardware
 and nested in another session.

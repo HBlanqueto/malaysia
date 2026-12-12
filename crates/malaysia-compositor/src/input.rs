@@ -16,12 +16,14 @@ use smithay::reexports::input::event::gesture::{
 use smithay::reexports::wayland_server::protocol::{
     wl_data_source::WlDataSource, wl_surface::WlSurface,
 };
-use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Serial, Size};
+use smithay::reexports::wayland_server::{Client, Resource};
+use smithay::utils::{IsAlive, Logical, Point, Rectangle, SERIAL_COUNTER, Serial, Size};
 use smithay::wayland::shell::wlr_layer::KeyboardInteractivity;
 
+use crate::protocols::window_style::Panel;
 use crate::state::{Backend, State};
 use crate::windows::frame::Window;
-use crate::windows::sheet::{main_window, modal_child};
+use crate::windows::sheet::{child_below, floating_below, main_window, modal_child};
 use crate::windows::tiling::{BOTTOM_TOP, LEFT_RIGHT, RIGHT_LEFT, TOP_BOTTOM, Tile};
 use crate::workspaces::desktops::{Direction, send_changed_state};
 use crate::workspaces::full_screen::nth_desktop;
@@ -429,12 +431,29 @@ impl State {
     }
 
     pub fn focus_window(&mut self, window: &Window, serial: Serial) {
+        let panel = window.panel().unwrap_or(Panel::empty());
+        let takes_focus = !panel.contains(Panel::KeyOnlyIfNeeded);
+        if takes_focus {
+            self.sync_hidden_panels(window.toplevel().unwrap().wl_surface().client());
+        }
         let desktop = &mut self.desktops[self.current_desktop];
         let mut focused = window.clone();
-        desktop.raise_element(&focused, true);
+        desktop.raise_element(&focused, takes_focus);
+        while let Some(child) = child_below(desktop, &focused) {
+            desktop.raise_element(&child, false);
+        }
         while let Some(child) = modal_child(desktop, &focused) {
-            desktop.raise_element(&child, true);
+            desktop.raise_element(&child, takes_focus);
             focused = child;
+        }
+        if !panel.contains(Panel::Floating) {
+            while let Some(floating) = floating_below(desktop, window) {
+                desktop.raise_element(&floating, false);
+            }
+        }
+        if !takes_focus {
+            self.needs_redraw = true;
+            return;
         }
         if let Some(main) = main_window(desktop) {
             main.set_activated(true);
@@ -458,6 +477,7 @@ impl State {
             send_changed_state(window);
         }
         let layer = self.exclusive_layer().or_else(|| self.desktop_layer());
+        self.sync_hidden_panels(layer.as_ref().and_then(Resource::client));
         let unfocused = layer.is_none();
         self.seat
             .get_keyboard()
@@ -468,6 +488,36 @@ impl State {
             self.focus_changed(&seat, None);
         }
         self.needs_redraw = true;
+    }
+
+    fn sync_hidden_panels(&mut self, active: Option<Client>) {
+        let desktop = &mut self.desktops[self.current_desktop];
+        let away = |window: &Window| window.toplevel().unwrap().wl_surface().client() != active;
+        for (window, location) in self
+            .hidden_panels
+            .extract_if(.., |(window, _)| window.alive() && !away(window))
+        {
+            window.on_commit();
+            desktop.map_element(window, location, false);
+        }
+        self.hidden_panels.retain(|(window, _)| window.alive());
+        loop {
+            let Some(window) = desktop
+                .elements()
+                .find(|window| {
+                    window
+                        .panel()
+                        .is_some_and(|flags| flags.contains(Panel::HidesOnDeactivate))
+                        && away(window)
+                })
+                .cloned()
+            else {
+                break;
+            };
+            let location = desktop.element_location(&window).unwrap_or_default();
+            desktop.unmap_elem(&window);
+            self.hidden_panels.push((window, location));
+        }
     }
 
     fn surface_under(

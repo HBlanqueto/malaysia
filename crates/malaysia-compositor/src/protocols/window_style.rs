@@ -1,12 +1,13 @@
 use std::cell::Cell;
 
 use ctdesign::{CORNER_WINDOW, POPOVER, WINDOW_CORNER};
+pub use limitless::server::style::limitless_window_style_v1::limitless_window_style_v1::Panel;
 use limitless::server::style::limitless_window_style_v1::limitless_window_style_v1::{
     self, LimitlessWindowStyleV1,
 };
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::reexports::wayland_server::{Client, DataInit, DisplayHandle, New};
-use smithay::utils::{Logical, Point, Rectangle, Size};
+use smithay::reexports::wayland_server::{Client, DataInit, DisplayHandle, New, WEnum};
+use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Size};
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::PopupSurface;
 use smithay::wayland::{Dispatch2, GlobalDispatch2};
@@ -14,7 +15,7 @@ use smithay::wayland::{Dispatch2, GlobalDispatch2};
 use crate::effects::Arrow;
 use crate::state::State;
 
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 const FITTED_PER_RADIUS: f32 = CORNER_WINDOW.fitted / CORNER_WINDOW.radius;
 const BAR_CORNERS: [f32; 4] = [
@@ -36,6 +37,17 @@ pub fn corner_radius(surface: &WlSurface) -> f32 {
 }
 
 struct Popover;
+
+struct PanelFlags(Cell<Panel>);
+
+pub fn panel(surface: &WlSurface) -> Option<Panel> {
+    with_states(surface, |states| {
+        states
+            .data_map
+            .get::<PanelFlags>()
+            .map(|flags| flags.0.get())
+    })
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Facing {
@@ -156,6 +168,23 @@ impl Dispatch2<LimitlessWindowStyleV1, State> for WindowStyle {
                 with_states(&surface, |states| {
                     states.data_map.insert_if_missing(|| Popover);
                 });
+            }
+            limitless_window_style_v1::Request::SetPanel { surface, flags } => {
+                let flags = match flags {
+                    WEnum::Value(flags) => flags,
+                    WEnum::Unknown(bits) => Panel::from_bits_truncate(bits),
+                };
+                with_states(&surface, |states| {
+                    states
+                        .data_map
+                        .get_or_insert(|| PanelFlags(Cell::new(flags)))
+                        .0
+                        .set(flags);
+                });
+                let focused = state.seat.get_keyboard().unwrap().current_focus() == Some(surface);
+                if focused && flags.contains(Panel::KeyOnlyIfNeeded) {
+                    state.focus_top_window(SERIAL_COUNTER.next_serial());
+                }
             }
             _ => return,
         }

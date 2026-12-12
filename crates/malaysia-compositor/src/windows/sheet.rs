@@ -11,6 +11,7 @@ use smithay::wayland::shell::xdg::XdgToplevelSurfaceData;
 use smithay::wayland::shell::xdg::dialog::ToplevelDialogHint;
 
 use crate::protocols::effects::{self, EffectState, Kind};
+use crate::protocols::window_style::Panel;
 use crate::spring::REDUCED_MOTION;
 use crate::state::State;
 use crate::windows::frame::{Window, shown};
@@ -126,7 +127,10 @@ pub fn sheet_parent(window: &Window) -> Option<WlSurface> {
 }
 
 pub fn main_window(desktop: &Space<Window>) -> Option<&Window> {
-    let mut main = desktop.elements().next_back()?;
+    let mut main = desktop
+        .elements()
+        .rev()
+        .find(|window| window.panel().is_none())?;
     while let Some(parent) = sheet_parent(main).and_then(|parent| {
         desktop
             .elements()
@@ -135,6 +139,29 @@ pub fn main_window(desktop: &Space<Window>) -> Option<&Window> {
         main = parent;
     }
     Some(main)
+}
+
+pub fn child_below(desktop: &Space<Window>, parent: &Window) -> Option<Window> {
+    let surface = parent.toplevel().unwrap().wl_surface();
+    desktop
+        .elements()
+        .take_while(|window| *window != parent)
+        .find(|window| window.toplevel().unwrap().parent().as_ref() == Some(surface))
+        .cloned()
+}
+
+pub fn floating_below(desktop: &Space<Window>, raised: &Window) -> Option<Window> {
+    let client = raised.toplevel().unwrap().client();
+    desktop
+        .elements()
+        .take_while(|window| *window != raised)
+        .find(|window| {
+            window
+                .panel()
+                .is_some_and(|flags| flags.contains(Panel::Floating))
+                && window.toplevel().unwrap().client() == client
+        })
+        .cloned()
 }
 
 pub fn modal_child(desktop: &Space<Window>, parent: &Window) -> Option<Window> {

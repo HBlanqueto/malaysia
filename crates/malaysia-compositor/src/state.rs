@@ -494,6 +494,7 @@ pub struct State {
     pub output: Output,
     pub desktops: Vec<Space<Window>>,
     pub current_desktop: usize,
+    pub hidden_panels: Vec<(Window, Point<i32, Logical>)>,
     pub slide: Option<Slide>,
     pub swipe: Option<Swipe>,
     pub growth: Option<Growth>,

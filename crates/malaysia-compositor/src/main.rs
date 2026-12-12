@@ -206,6 +206,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         output,
         desktops: vec![space],
         current_desktop: 0,
+        hidden_panels: Vec::new(),
         slide: None,
         swipe: None,
         growth: None,

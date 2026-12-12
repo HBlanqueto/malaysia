@@ -35,8 +35,10 @@ use smithay::wayland::shell::xdg::{
 };
 use smithay::wayland::shm::{ShmHandler, ShmState};
 
+use crate::protocols::window_style;
 use crate::state::{Backend, ClientState, DndIcon, State};
 use crate::windows::frame::Window;
+use crate::windows::sheet::main_window;
 use crate::windows::window_grab::{Drag, WindowGrab};
 use crate::workspaces::full_screen::is_full_screen;
 
@@ -425,7 +427,10 @@ impl SeatHandler for State {
             Some(surface)
                 if self.window_for_surface(surface).is_some() || self.is_desktop_layer(surface) =>
             {
-                self.global_menu.toplevel = Some(surface.clone())
+                let shown = main_window(&self.desktops[self.current_desktop])
+                    .filter(|_| window_style::panel(surface).is_some())
+                    .map_or(surface, |main| main.toplevel().unwrap().wl_surface());
+                self.global_menu.toplevel = Some(shown.clone())
             }
             Some(_) => return,
         }

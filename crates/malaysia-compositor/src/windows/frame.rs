@@ -17,6 +17,7 @@ use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use super::sheet::sheet_parent;
 use super::tiling::size_limits;
+use crate::protocols::window_style::{self, Panel};
 
 pub const BAR: i32 = TITLEBAR.thickness as i32;
 
@@ -134,6 +135,10 @@ impl Window {
 
     pub fn client_size(&self, frame: Size<i32, Logical>) -> Size<i32, Logical> {
         frame - Size::from((0, self.bar()))
+    }
+
+    pub fn panel(&self) -> Option<Panel> {
+        window_style::panel(self.toplevel().unwrap().wl_surface())
     }
 
     pub fn resizable(&self) -> bool {
