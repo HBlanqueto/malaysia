@@ -5,6 +5,8 @@ picture=${2:+$(realpath "$2")}
 cd "$(dirname "$0")"
 cargo build
 bin=$(realpath "${CARGO_TARGET_DIR:-target}")/debug
+fushi=$(sed -n 's/^Exec=\([^ ]*\).*/\1/p' "${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.malaysia.Fushi.service" /usr/share/dbus-1/services/org.malaysia.Fushi.service 2>/dev/null | head -n 1)
+[ -z "$fushi" ] || ln -sf "$fushi" "$bin/fushi"
 mkdir -p "$XDG_RUNTIME_DIR/malaysia"
 log="$XDG_RUNTIME_DIR/malaysia/demo.log"
 "$bin/malaysia-compositor" >"$log" 2>&1 &

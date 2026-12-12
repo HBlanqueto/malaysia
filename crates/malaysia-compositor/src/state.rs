@@ -37,7 +37,7 @@ use crate::effects::{
     Backdrop, Badge, Clipped, Effects, Glass, Light, Lines, Name, Placement, Shadow, Title,
     round_edges,
 };
-use crate::layers::{BarReveal, ShellShown, push_shell};
+use crate::layers::{BarReveal, ShellShown, push_desktop, push_shell};
 use crate::protocols::focus::GlobalMenu;
 use crate::protocols::toplevels::Follower;
 use crate::wallpaper::tint::Sample;
@@ -276,6 +276,7 @@ pub fn elements(
             effects.push_backdrop(index, area, true, frame);
         }
     }
+    push_desktop(renderer, layers, expansion, shell_shown, scale, frame);
     for (index, desktop) in desktops.iter().enumerate() {
         let strip_x = strip_x_of(index);
         if strip_x.abs() >= width
@@ -568,7 +569,11 @@ impl State {
             pointer,
             layers: &layers,
             shell_shown: self.shell_shown(),
-            focused: self.global_menu.toplevel.is_some(),
+            focused: self
+                .global_menu
+                .toplevel
+                .as_ref()
+                .is_some_and(|toplevel| self.window_for_surface(toplevel).is_some()),
             closing: &self.closing,
             now,
         };

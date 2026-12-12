@@ -457,7 +457,7 @@ impl State {
             window.set_activated(false);
             send_changed_state(window);
         }
-        let layer = self.exclusive_layer();
+        let layer = self.exclusive_layer().or_else(|| self.desktop_layer());
         let unfocused = layer.is_none();
         self.seat
             .get_keyboard()
@@ -480,15 +480,27 @@ impl State {
         if let Some((_, surface, at)) = self.shell_under(location) {
             return Some((surface, at));
         }
-        self.desktops[self.current_desktop]
-            .element_under(location)
-            .filter(|(window, origin)| window.part_at(location - origin.to_f64()).is_none())
-            .and_then(|(window, window_location)| {
-                window
-                    .surface_under(location - window_location.to_f64(), WindowSurfaceType::ALL)
-                    .map(|(surface, surface_location)| {
-                        (surface, (surface_location + window_location).to_f64())
-                    })
+        if let Some(popup) = self.desktop_under(location, WindowSurfaceType::POPUP) {
+            return Some(popup);
+        }
+        let Some((window, window_location)) =
+            self.desktops[self.current_desktop].element_under(location)
+        else {
+            return self.desktop_under(
+                location,
+                WindowSurfaceType::TOPLEVEL | WindowSurfaceType::SUBSURFACE,
+            );
+        };
+        if window
+            .part_at(location - window_location.to_f64())
+            .is_some()
+        {
+            return None;
+        }
+        window
+            .surface_under(location - window_location.to_f64(), WindowSurfaceType::ALL)
+            .map(|(surface, surface_location)| {
+                (surface, (surface_location + window_location).to_f64())
             })
     }
 }

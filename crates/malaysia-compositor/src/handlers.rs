@@ -28,7 +28,7 @@ use smithay::wayland::selection::SelectionHandler;
 use smithay::wayland::selection::data_device::{
     DataDeviceHandler, DataDeviceState, WaylandDndGrabHandler, set_data_device_focus,
 };
-use smithay::wayland::shell::wlr_layer::KeyboardInteractivity;
+use smithay::wayland::shell::wlr_layer::{KeyboardInteractivity, Layer};
 use smithay::wayland::shell::xdg::dialog::{ToplevelDialogHint, XdgDialogHandler};
 use smithay::wayland::shell::xdg::{
     PopupSurface, PositionerState, ToplevelSurface, XDG_POPUP_ROLE, XdgShellHandler, XdgShellState,
@@ -255,14 +255,21 @@ impl XdgShellHandler for State {
             .current_focus()
             .and_then(|focus| self.shell_layer(&focus))
             .is_some_and(|layer| {
-                layer.cached_state().keyboard_interactivity != KeyboardInteractivity::Exclusive
+                layer.layer() != Layer::Bottom
+                    && layer.cached_state().keyboard_interactivity
+                        != KeyboardInteractivity::Exclusive
                     && PopupManager::popups_for_surface(layer.wl_surface())
                         .next()
                         .is_none()
             });
         if menu_closed_on_bar {
             let serial = SERIAL_COUNTER.next_serial();
-            if self.global_menu.toplevel.is_some() {
+            if self
+                .global_menu
+                .toplevel
+                .as_ref()
+                .is_some_and(|toplevel| self.window_for_surface(toplevel).is_some())
+            {
                 self.focus_top_window(serial);
             } else {
                 self.clear_focus(serial);
@@ -415,7 +422,9 @@ impl SeatHandler for State {
         set_data_device_focus(&self.display_handle, seat, client);
         match focused {
             None => self.global_menu.toplevel = None,
-            Some(surface) if self.window_for_surface(surface).is_some() => {
+            Some(surface)
+                if self.window_for_surface(surface).is_some() || self.is_desktop_layer(surface) =>
+            {
                 self.global_menu.toplevel = Some(surface.clone())
             }
             Some(_) => return,

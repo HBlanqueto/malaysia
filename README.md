@@ -12,7 +12,10 @@ the compositor frames their windows, and it draws that frame on every window:
 the continuous corner of macOS, an outline outside, an inner line inside and
 the macOS shadow, stronger under the main window. A client on
 wlr-layer-shell's Background layer, `malaysia-wallpaper`, is the wallpaper of
-every Desktop; no other program may be the wallpaper. The shell, `malaysia-shell`, may
+every Desktop; no other program may be the wallpaper. Its Bottom layer is Fushi's desktop, as Finder's on
+macOS, and only the `fushi` next to the compositor may place a surface there: it stays still while Desktops
+slide, is hidden in a full-screen Space and in Expansion, takes clicks and drops where no window is and the
+keyboard when no window is left, and the bar then shows its menus. Show Desktop is still missing. The shell, `malaysia-shell`, may
 place surfaces on the Top and Overlay layers; their exclusive zones shrink
 the area where windows are placed and tiled. Its menu bar, `malaysia-shell menubar`,
 shows the focused app's menus, which apps publish with `org_kde_kwin_appmenu`

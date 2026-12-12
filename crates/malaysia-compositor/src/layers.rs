@@ -24,7 +24,15 @@ use crate::windows::frame::Window;
 use crate::workspaces::expansion::Expansion;
 use crate::workspaces::full_screen::{full_screen_window, split_windows};
 
-struct Shell;
+struct Shell(&'static str);
+
+fn trusted_binary(layer: Layer) -> &'static str {
+    match layer {
+        Layer::Background => "malaysia-wallpaper",
+        Layer::Bottom => "fushi",
+        Layer::Top | Layer::Overlay => "malaysia-shell",
+    }
+}
 
 const OMEGA: f64 = ctdesign::FULLSCREEN_BAR.omega as f64;
 const DAMPING: f64 = ctdesign::FULLSCREEN_BAR.damping as f64;
@@ -89,6 +97,39 @@ fn drawn_at(
     Some(geometry.loc.to_f64() + Point::from((0.0, hidden)))
 }
 
+fn desktop_layers<'a>(
+    layers: &'a LayerMap,
+    expansion: &Expansion,
+    shell: ShellShown,
+) -> impl Iterator<Item = (&'a LayerSurface, Point<i32, Logical>)> {
+    let shown = shell.dock > 0.0 && bar_alpha(expansion) > 0.0;
+    layers
+        .layers_on(Layer::Bottom)
+        .rev()
+        .filter(move |_| shown)
+        .filter_map(|surface| Some((surface, layers.layer_geometry(surface)?.loc)))
+}
+
+pub fn push_desktop(
+    renderer: &mut GlesRenderer,
+    layers: &LayerMap,
+    expansion: &Expansion,
+    shell: ShellShown,
+    scale: f64,
+    frame: &mut Vec<Element>,
+) {
+    for (surface, location) in desktop_layers(layers, expansion, shell) {
+        frame.extend(render_elements_from_surface_tree::<_, Element>(
+            renderer,
+            surface.wl_surface(),
+            location.to_physical_precise_round(scale),
+            scale,
+            bar_alpha(expansion),
+            Kind::Unspecified,
+        ));
+    }
+}
+
 fn bar_menu_open(layers: &LayerMap) -> bool {
     layers.layers_on(Layer::Top).any(|surface| {
         PopupManager::popups_for_surface(surface.wl_surface())
@@ -126,6 +167,17 @@ pub fn push_shell(
             }
         }
     }
+    for (surface, location) in desktop_layers(layers, expansion, shell) {
+        let location = location.to_physical_precise_round(scale);
+        effects.push_layer_popups(
+            renderer,
+            surface,
+            location,
+            bar_alpha(expansion),
+            scale,
+            frame,
+        );
+    }
 }
 
 impl State {
@@ -143,6 +195,22 @@ impl State {
                 let (hit, at) = surface.surface_under(location - origin, WindowSurfaceType::ALL)?;
                 Some((surface.clone(), hit, at.to_f64() + origin))
             })
+    }
+
+    pub fn desktop_under(
+        &self,
+        location: Point<f64, Logical>,
+        kind: WindowSurfaceType,
+    ) -> Option<(WlSurface, Point<f64, Logical>)> {
+        let output = self.output_geometry()?.loc.to_f64();
+        let layers = layer_map_for_output(&self.output);
+        desktop_layers(&layers, &self.expansion, self.shell_shown()).find_map(
+            |(surface, location_on_output)| {
+                let origin = output + location_on_output.to_f64();
+                let (hit, at) = surface.surface_under(location - origin, kind)?;
+                Some((hit, at.to_f64() + origin))
+            },
+        )
     }
 
     pub fn shell_shown(&self) -> ShellShown {
@@ -322,6 +390,19 @@ impl State {
             .map(|layer| layer.wl_surface().clone())
     }
 
+    pub fn desktop_layer(&self) -> Option<WlSurface> {
+        layer_map_for_output(&self.output)
+            .layers_on(Layer::Bottom)
+            .filter(|_| self.is_desktop(self.current_desktop))
+            .find(|layer| layer.can_receive_keyboard_focus())
+            .map(|layer| layer.wl_surface().clone())
+    }
+
+    pub fn is_desktop_layer(&self, surface: &WlSurface) -> bool {
+        self.shell_layer(surface)
+            .is_some_and(|layer| layer.layer() == Layer::Bottom)
+    }
+
     pub fn commit_layer(&mut self, root: &WlSurface) {
         let mut layers = layer_map_for_output(&self.output);
         let Some(layer) = layers
@@ -331,8 +412,11 @@ impl State {
             return;
         };
         let wallpaper = layer.layer() == Layer::Background;
-        if layer.layer() == Layer::Bottom || wallpaper == layer.user_data().get::<Shell>().is_some()
-        {
+        let owner = layer
+            .user_data()
+            .get::<Shell>()
+            .map_or(trusted_binary(Layer::Background), |shell| shell.0);
+        if owner != trusted_binary(layer.layer()) {
             layers.unmap_layer(&layer);
             layer.layer_surface().send_close();
             return;
@@ -364,22 +448,17 @@ impl WlrLayerShellHandler for State {
         layer: Layer,
         namespace: String,
     ) {
-        let binary = match layer {
-            Layer::Background => Some("malaysia-wallpaper"),
-            Layer::Top | Layer::Overlay => Some("malaysia-shell"),
-            Layer::Bottom => None,
-        };
+        let binary = trusted_binary(layer);
         let client = surface.wl_surface().client();
-        let trusted = binary.zip(client).is_some_and(|(name, client)| {
-            sibling::runs_sibling(&client, &self.display_handle, name)
-        });
+        let trusted = client
+            .is_some_and(|client| sibling::runs_sibling(&client, &self.display_handle, binary));
         if !trusted {
             surface.send_close();
             return;
         }
         let surface = LayerSurface::new(surface, namespace);
         if layer != Layer::Background {
-            surface.user_data().insert_if_missing(|| Shell);
+            surface.user_data().insert_if_missing(|| Shell(binary));
         }
         if let Err(error) = layer_map_for_output(&self.output).map_layer(&surface) {
             tracing::warn!(%error, "layer map failed");
